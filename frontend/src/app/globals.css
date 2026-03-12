@@ -1,13 +1,25 @@
 @import "tailwindcss";
 
 :root {
-  --background: #F2F2F2;
-  --foreground: #171717;
+  --background: #F9F8F6; /* Warm Stone/Oyster */
+  --foreground: #1A1918;
   --card: #FFFFFF;
   --accent: #FF5C39;
   --accent-foreground: #FFFFFF;
-  --muted: #E5E5E5;
-  --muted-foreground: #737373;
+  --muted: #F0EEEA;
+  --muted-foreground: #7C7874;
+  --border: #E8E4DF;
+}
+
+[data-theme='dark'] {
+  --background: #0D0C0B; /* Deep Obsidian */
+  --foreground: #E5E2DF;
+  --card: #181716;
+  --accent: #FF5C39;
+  --accent-foreground: #FFFFFF;
+  --muted: #242221;
+  --muted-foreground: #A6A099;
+  --border: #322F2D;
 }
 
 @theme inline {
@@ -18,12 +30,15 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
   
+  --font-sans: var(--font-outfit), sans-serif;
   --font-mono: var(--font-jetbrains-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+  font-family: var(--font-outfit), sans-serif;
   @apply antialiased;
 }

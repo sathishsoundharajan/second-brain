@@ -1,5 +1,5 @@
 
-const API_BASE_URL = "http://localhost:8000";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export async function fetchArticles(params: { 
   search?: string; 
@@ -23,6 +23,44 @@ export async function fetchArticles(params: {
     cache: "no-store",
   });
   if (!response.ok) throw new Error("Failed to fetch articles");
+  return response.json();
+}
+
+export async function createArticle(data: {
+  url: string,
+  source?: string,
+  notes?: string,
+  tags?: string
+}) {
+  const response = await fetch(`${API_BASE_URL}/api/articles`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error("Failed to create article");
+  return response.json();
+}
+
+export async function updateArticle(articleId: number, data: {
+  is_read?: number,
+  is_starred?: number,
+  notes?: string,
+  tags?: string
+}) {
+  const response = await fetch(`${API_BASE_URL}/api/articles/${articleId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error("Failed to update article");
+  return response.json();
+}
+
+export async function deleteArticle(articleId: number) {
+  const response = await fetch(`${API_BASE_URL}/api/articles/${articleId}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) throw new Error("Failed to delete article");
   return response.json();
 }
 

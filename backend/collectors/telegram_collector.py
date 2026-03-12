@@ -387,14 +387,10 @@ async def start_bot():
             await _bot_app.initialize()
             await _bot_app.start()
             
-            # Use long-polling (timeout=30) and handle network hiccups
+            # Start polling (v22.6 compat)
             await _bot_app.updater.start_polling(
                 allowed_updates=["message", "channel_post"],
-                drop_pending_updates=True,
-                read_timeout=30,
-                write_timeout=30,
-                connect_timeout=30,
-                pool_timeout=30,
+                drop_pending_updates=True
             )
             logger.info("Telegram bot polling active (standard long-polling)")
             return  # Success

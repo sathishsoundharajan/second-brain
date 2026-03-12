@@ -9,8 +9,12 @@ import { KnowledgeGraph } from "@/components/KnowledgeGraph";
 import { InsightsDashboard } from "@/components/InsightsDashboard";
 import { AddThoughtModal } from "@/components/AddThoughtModal";
 import { ArticleNoteModal } from "@/components/ArticleNoteModal";
-import { fetchArticles } from "@/lib/api";
-import { Loader2, Search as SearchIcon, Filter, Layers, Inbox, Tags as TagsIcon, Network, ChevronDown, ChevronUp, Zap, Globe, Github, Youtube, BookOpen, Twitter, MessageSquare } from "lucide-react";
+import { SettingsView } from "@/components/SettingsView";
+import { fetchArticles, updateArticle, deleteArticle, fetchFeeds, deleteFeed } from "@/lib/api";
+import { useArticles } from "@/hooks/useArticles";
+import { useFeeds } from "@/hooks/useFeeds";
+import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { Loader2, Search as SearchIcon, Filter, Layers, Inbox, Tags as TagsIcon, Network, ChevronDown, ChevronUp, Zap, Globe, Github, Youtube, BookOpen, Twitter, MessageSquare, X } from "lucide-react";
 
 const COLLECTS = [
   { id: "blog", label: "Readings & Blogs", icon: BookOpen, color: "text-blue-600", bg: "bg-blue-50" },
@@ -21,43 +25,80 @@ const COLLECTS = [
 ];
 
 export default function Home() {
-  const [articles, setArticles] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { 
+    articles, loading, loadingMore, allTags, fetchParams, setFetchParams, hasMore, loadMore,
+    toggleRead, toggleStar, deleteArticle: apiDeleteArticle, refresh 
+  } = useArticles({ is_read: 0, search: "" });
+
   const [searchQuery, setSearchQuery] = useState("");
   const [activeView, setActiveView] = useState("inbox");
   const [activeCollect, setActiveCollect] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedArticleForNote, setSelectedArticleForNote] = useState<any | null>(null);
-  const [allTags, setAllTags] = useState<string[]>([]);
   const [showGraph, setShowGraph] = useState(false);
-  
-  const [fetchParams, setFetchParams] = useState<any>({ is_read: 0, search: "" });
+  const [errorToast, setErrorToast] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(true);
+  const [selectedIndex, setSelectedIndex] = useState(-1);
 
-  const loadArticles = useCallback(async (params: any) => {
-    setLoading(true);
-    try {
-      const data = await fetchArticles(params);
-      setArticles(data.articles);
-      
-      // Update global tags cache
-      const tagsSet = new Set<string>();
-      data.articles.forEach((a: any) => {
-        try {
-          const parsed = JSON.parse(a.tags || "[]");
-          if (Array.isArray(parsed)) parsed.forEach((t: string) => tagsSet.add(t));
-        } catch (e) {}
-      });
-      if (tagsSet.size > 0) setAllTags(prev => Array.from(new Set([...prev, ...Array.from(tagsSet)])));
-    } catch (error) {
-      console.error("Failed to fetch articles:", error);
-    } finally {
-      setLoading(false);
+  useKeyboardShortcuts({
+    onSearchFocus: () => {
+      document.getElementById("search-input")?.focus();
+    },
+    onNextItem: () => {
+      setSelectedIndex(prev => Math.min(prev + 1, articles.length - 1));
+    },
+    onPrevItem: () => {
+      setSelectedIndex(prev => Math.max(prev - 1, 0));
+    },
+    onAction: () => {
+      if (selectedIndex >= 0 && articles[selectedIndex]) {
+        window.open(articles[selectedIndex].url, "_blank");
+      }
     }
-  }, []);
+  });
+
+  const showToast = (msg: string) => {
+    setErrorToast(msg);
+    setTimeout(() => setErrorToast(null), 5000);
+  };
+
+  const handleToggleRead = async (article: any) => {
+    try {
+      await toggleRead(article);
+    } catch (e: any) {
+      showToast(e.message);
+    }
+  };
+
+  const handleToggleStar = async (article: any) => {
+    try {
+      await toggleStar(article);
+    } catch (e: any) {
+      showToast(e.message);
+    }
+  };
+
+  const handleDelete = async (articleId: number) => {
+    try {
+      await apiDeleteArticle(articleId);
+    } catch (e: any) {
+      showToast(e.message);
+    }
+  };
 
   useEffect(() => {
-    loadArticles(fetchParams);
-  }, [fetchParams, loadArticles]);
+    const checkHealth = async () => {
+      try {
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/health`);
+        setIsOnline(res.ok);
+      } catch (e) {
+        setIsOnline(false);
+      }
+    };
+    const healthInterval = setInterval(checkHealth, 30000);
+    checkHealth();
+    return () => clearInterval(healthInterval);
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -70,32 +111,33 @@ export default function Home() {
     setActiveView(id);
     setSearchQuery("");
     
+    if (id === "settings") return;
+
     if (id === "inbox") {
       setActiveCollect(null);
-      setFetchParams({ is_read: 0, search: "" });
+      refresh({ is_read: 0, search: "" });
     } else if (id === "collects") {
-      // Default to showing everything that is 'collected' (not necessarily unread)
       setActiveCollect(null);
-      setFetchParams({ search: "" }); // Remove is_read:0 to show all collected items
+      refresh({ search: "" });
     } else if (id === "tags") {
       setActiveCollect(null);
-      setFetchParams({ search: "" });
+      refresh({ search: "" });
     } else if (id === "insights") {
       setActiveCollect(null);
-      setFetchParams({ search: "" });
+      refresh({ search: "" });
     }
   };
 
   const handleCollectSelect = (id: string) => {
     if (activeCollect === id) {
       setActiveCollect(null);
-      setFetchParams({ search: searchQuery });
+      refresh({ search: searchQuery });
     } else {
       setActiveCollect(id);
       if (id === "rss") {
-        setFetchParams({ source: "rss", search: searchQuery });
+        refresh({ source: "rss", search: searchQuery });
       } else {
-        setFetchParams({ platform: id, search: searchQuery });
+        refresh({ platform: id, search: searchQuery });
       }
     }
   };
@@ -108,7 +150,7 @@ export default function Home() {
   }, [searchQuery, activeCollect]);
 
   return (
-    <div className="flex min-h-screen bg-[#F8F9FA] text-foreground font-mono transition-all duration-700">
+    <div className="flex min-h-screen bg-background text-foreground font-mono transition-all duration-700">
       <Sidebar activeId={activeView} onNavigate={handleSidebarNavigate} />
       
       <div className="flex-1 flex flex-col min-w-0">
@@ -118,244 +160,278 @@ export default function Home() {
           onAddClick={() => setIsAddModalOpen(true)} 
         />
         
-        <main className="p-8 md:p-12 pb-32 overflow-y-auto h-[calc(100vh-80px)] scrollbar-hide">
-          {/* Enhanced Header Section */}
-          <div className="mb-12 border-b border-muted/30 pb-12">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-10">
-              <div className="animate-in slide-in-from-left duration-1000">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className={`w-3 h-3 rounded-full bg-accent shadow-[0_0_15px_rgba(255,100,60,0.5)] ${loading ? 'animate-ping' : ''}`} />
-                  <span className="text-[11px] font-black uppercase tracking-[0.4em] text-accent">
-                    Cortex Link: {activeView.toUpperCase()}
-                  </span>
-                </div>
-                <h2 className="text-6xl font-black tracking-tighter mb-4 flex items-center gap-5 text-gray-900">
-                  {activeView === "inbox" && <Inbox className="text-accent" size={48} strokeWidth={2.5} />}
-                  {activeView === "collects" && <Layers className="text-accent" size={48} strokeWidth={2.5} />}
-                  {activeView === "tags" && <TagsIcon className="text-accent" size={48} strokeWidth={2.5} />}
-                  {activeView === "insights" && <Zap className="text-accent" size={48} strokeWidth={2.5} />}
-                  {activeView === "inbox" ? "Inbox" : activeView === "collects" ? "Collects" : activeView === "tags" ? "Tags" : "Insights"}
-                </h2>
-                <p className="text-base text-muted-foreground font-medium max-w-xl leading-relaxed opacity-80">
-                  {activeView === "inbox" 
-                    ? "Unread thought streams waiting for neural integration." 
-                    : activeView === "collects"
-                    ? "Specialized knowledge repositories curated by platform."
-                    : activeView === "tags"
-                    ? "Thematic clusters mapping your collective consciousness."
-                    : "High-level topological analysis of your evolving research."}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-4 animate-in fade-in slide-in-from-right duration-1000">
-                {activeView !== "insights" && (
-                 <button 
-                  onClick={() => setShowGraph(!showGraph)}
-                  className={`flex items-center gap-4 px-8 py-4 rounded-[2rem] text-[11px] font-black uppercase tracking-[0.2em] border shadow-sm transition-all active:scale-95 ${
-                    showGraph 
-                      ? "bg-gray-900 text-white border-gray-900 shadow-xl" 
-                      : "bg-white text-gray-500 border-gray-200 hover:border-accent hover:text-accent hover:shadow-md"
-                  }`}
-                >
-                  <Network size={18} strokeWidth={2.5} />
-                  {showGraph ? "Hide Graph" : "Visualize Graph"}
-                </button>
-                )}
-              </div>
-            </div>
-
-            {/* View Specific Sub-Navigation */}
-            {activeView === "collects" && (
-              <div className="flex flex-wrap gap-4 animate-in slide-in-from-bottom duration-700">
-                {COLLECTS.map(item => (
-                  <button
-                    key={item.id}
-                    onClick={() => handleCollectSelect(item.id)}
-                    className={`flex items-center gap-3 px-6 py-4 rounded-2xl border transition-all active:scale-95 ${
-                      activeCollect === item.id 
-                        ? `${item.bg} ${item.color} border-current shadow-lg` 
-                        : "bg-white border-gray-100 text-gray-400 hover:border-accent hover:text-accent"
-                    }`}
-                  >
-                    <item.icon size={20} />
-                    <span className="text-xs font-black uppercase tracking-widest">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {activeView === "tags" && allTags.length > 0 && (
-              <div className="flex flex-wrap gap-3 animate-in slide-in-from-bottom duration-700">
-                {allTags.map(tag => (
-                  <button 
-                    key={tag}
-                    onClick={() => setSearchQuery(tag)}
-                    className={`text-[10px] font-black border px-5 py-2.5 rounded-full transition-all uppercase tracking-[0.15em] active:scale-90 ${
-                      searchQuery === tag ? "bg-accent border-accent text-white shadow-xl shadow-accent/30" : "bg-white border-gray-200 text-gray-400 hover:border-accent hover:text-accent"
-                    }`}
-                  >
-                    #{tag}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {activeView === "insights" ? (
-            <div className="animate-in fade-in zoom-in-95 duration-700">
-              <InsightsDashboard />
-            </div>
+        <main className="flex-1 overflow-y-auto h-[calc(100vh-80px)] scrollbar-hide">
+          {activeView === "settings" ? (
+            <SettingsView />
           ) : (
-            <>
-              {/* Independent Graph Section */}
-              {showGraph && (
-                <div className="mb-20 animate-in zoom-in-95 fade-in duration-700">
-              <div className="bg-white rounded-[4rem] border border-gray-100 p-8 shadow-[0_20px_50px_rgba(0,0,0,0.05)] relative">
-                <div className="absolute top-12 left-12 z-10 flex items-center gap-4">
-                   <div className="p-3 bg-accent/10 rounded-2xl text-accent">
-                    <Zap size={20} fill="currentColor" />
-                   </div>
-                   <div>
-                    <h3 className="text-[11px] font-black text-gray-900 uppercase tracking-[0.4em]">Neural Topology</h3>
-                    <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Active Focus: {searchQuery || activeCollect || "Global"}</p>
-                   </div>
-                </div>
-                <KnowledgeGraph 
-                  tag={searchQuery} 
-                  platform={activeCollect || undefined} 
-                  onNodeClick={(name) => setSearchQuery(name)}
-                />
-              </div>
-            </div>
-          )}
-          
-          {/* Article Results Area */}
-          <div className="space-y-12">
-            <div className="flex items-center gap-6">
-              <h3 className="text-[11px] font-black text-gray-400 uppercase tracking-[0.5em] whitespace-nowrap">
-                {loading ? "Decrypting Signals..." : "Signal Feed"}
-              </h3>
-              <div className="flex-1 h-[1px] bg-gray-200/50" />
-              {articles.length > 0 && (
-                <span className="text-[10px] font-black text-accent bg-accent/5 px-3 py-1 rounded-lg">
-                  {articles.length} OBJECTS FOUND
-                </span>
-              )}
-            </div>
-
-            {loading ? (
-              <div className="py-44 flex flex-col items-center justify-center gap-10">
-                <div className="relative">
-                  <div className="absolute inset-0 animate-ping bg-accent/10 rounded-full scale-150" />
-                   <div className="absolute inset-0 animate-pulse bg-accent/5 rounded-full scale-125" />
-                  <Loader2 className="animate-spin text-accent relative" size={72} strokeWidth={2.5} />
-                </div>
-                <p className="text-[13px] font-black uppercase tracking-[0.6em] animate-pulse text-gray-400">Syncing Knowledge Base...</p>
-              </div>
-            ) : (
-              <div className="relative">
-                {/* RSS Feed Management Section */}
-                {activeView === "collects" && activeCollect === "rss" && (
-                  <div className="mb-20 animate-in fade-in slide-in-from-top duration-700">
-                    <div className="flex items-center justify-between mb-8 px-1">
-                      <div>
-                        <h3 className="text-sm font-black uppercase tracking-[0.4em] text-emerald-600 mb-2">Automated Streams</h3>
-                        <p className="text-[11px] text-muted-foreground font-bold uppercase tracking-widest">Active Neural Subscriptions ({COLLECTS.find(c => c.id === "rss")?.label})</p>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_10px_rgba(16,185,129,0.5)]" />
-                        <span className="text-[10px] font-black text-emerald-500 uppercase tracking-[0.2em]">Real-time Polling Active</span>
+            <div className="p-8 md:p-12 pb-32">
+              {/* Enhanced Header Section */}
+              <div className="mb-12 border-b border-muted/30 pb-12">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-10">
+                  <div className="animate-in slide-in-from-left duration-1000">
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className={`w-3 h-3 rounded-full bg-accent shadow-[0_0_15px_rgba(255,100,60,0.5)] ${loading ? 'animate-ping' : ''}`} />
+                      <span className="text-[11px] font-black uppercase tracking-[0.4em] text-accent">
+                        Cortex Link: {activeView.toUpperCase()}
+                      </span>
+                      <div className="ml-4 flex items-center gap-2">
+                        <div className={`w-2 h-2 rounded-full ${isOnline ? 'bg-green-500 animate-pulse shadow-[0_0_8px_rgba(34,197,94,0.4)]' : 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.4)]'}`} />
+                        <span className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400">
+                          {isOnline ? "Online" : "Offline"}
+                        </span>
                       </div>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      <FeedsList />
-                    </div>
-                    <div className="mt-12 h-[1px] bg-gradient-to-r from-emerald-100/50 via-gray-100 to-transparent" />
+                    <h2 className="text-6xl font-black tracking-tighter mb-4 flex items-center gap-5 text-gray-900">
+                      {activeView === "inbox" && <Inbox className="text-accent" size={48} strokeWidth={2.5} />}
+                      {activeView === "collects" && <Layers className="text-accent" size={48} strokeWidth={2.5} />}
+                      {activeView === "tags" && <TagsIcon className="text-accent" size={48} strokeWidth={2.5} />}
+                      {activeView === "insights" && <Zap className="text-accent" size={48} strokeWidth={2.5} />}
+                      {activeView === "inbox" ? "Inbox" : activeView === "collects" ? "Collects" : activeView === "tags" ? "Tags" : "Insights"}
+                    </h2>
+                    <p className="text-base text-muted-foreground font-medium max-w-xl leading-relaxed opacity-80">
+                      {activeView === "inbox" 
+                        ? "Unread thought streams waiting for neural integration." 
+                        : activeView === "collects"
+                        ? "Specialized knowledge repositories curated by platform."
+                        : activeView === "tags"
+                        ? "Thematic clusters mapping your collective consciousness."
+                        : "High-level topological analysis of your evolving research."}
+                    </p>
                   </div>
-                )}
 
-                {articles.length > 0 ? (
-                  <div className="columns-1 md:columns-2 lg:columns-3 gap-10 space-y-10 pb-40">
-                    {articles.map((article: any, index) => (
-                      <div key={article.id} className="animate-in fade-in slide-in-from-bottom-10 duration-700" style={{ animationDelay: `${index * 50}ms` }}>
-                        <ArticleCard 
-                          title={article.title || "Untethered Node"}
-                          summary={article.summary || article.clean_text?.substring(0, 160) || "Processing neural weight..."}
-                          url={article.url}
-                          tags={JSON.parse(article.tags || "[]")}
-                          date={new Date(article.created_at).toLocaleDateString("en-GB", { day: 'numeric', month: 'short', year: 'numeric' })}
-                          source={article.source}
-                          platform={article.platform}
-                          notes={article.notes}
-                          onAddNote={() => setSelectedArticleForNote(article)}
-                        />
-                      </div>
+                  <div className="flex items-center gap-4 animate-in fade-in slide-in-from-right duration-1000">
+                    {activeView !== "insights" && (
+                     <button 
+                      onClick={() => setShowGraph(!showGraph)}
+                      className={`flex items-center gap-4 px-8 py-4 rounded-[2rem] text-[11px] font-black uppercase tracking-[0.2em] border shadow-sm transition-all active:scale-95 ${
+                        showGraph 
+                          ? "bg-gray-900 text-white border-gray-900 shadow-xl" 
+                          : "bg-white text-gray-500 border-gray-200 hover:border-accent hover:text-accent hover:shadow-md"
+                      }`}
+                    >
+                      <Network size={18} strokeWidth={2.5} />
+                      {showGraph ? "Hide Graph" : "Visualize Graph"}
+                    </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* View Specific Sub-Navigation */}
+                {activeView === "collects" && (
+                  <div className="flex flex-wrap gap-4 animate-in slide-in-from-bottom duration-700">
+                    {COLLECTS.map(item => (
+                      <button
+                        key={item.id}
+                        onClick={() => handleCollectSelect(item.id)}
+                        className={`flex items-center gap-3 px-6 py-4 rounded-2xl border transition-all active:scale-95 ${
+                          activeCollect === item.id 
+                            ? `${item.bg} ${item.color} border-current shadow-lg` 
+                            : "bg-white border-gray-100 text-gray-400 hover:border-accent hover:text-accent"
+                        }`}
+                      >
+                        <item.icon size={20} />
+                        <span className="text-xs font-black uppercase tracking-widest">{item.label}</span>
+                      </button>
                     ))}
                   </div>
-                ) : (
-                  <div className="w-full flex justify-center py-20 animate-in zoom-in-95 duration-700">
-                    <div className="text-center border-2 border-dashed border-gray-100 rounded-[5rem] bg-white/50 backdrop-blur-md max-w-2xl w-full flex flex-col items-center gap-12 p-24 shadow-2xl shadow-gray-200/50">
-                      <div className="w-36 h-36 bg-gray-50 rounded-[3rem] flex items-center justify-center text-gray-200 rotate-12 hover:rotate-0 transition-transform duration-1000 shadow-inner">
-                        <SearchIcon size={64} strokeWidth={1} />
-                      </div>
-                      <div className="space-y-4">
-                        <p className="text-3xl font-black text-gray-900 tracking-tighter">Synaptic Field Empty</p>
-                        <p className="text-sm text-gray-400 font-medium leading-relaxed max-w-sm mx-auto uppercase tracking-widest text-[10px]">
-                           No entities identified in the <span className="text-accent font-bold">"{searchQuery || activeCollect || activeView}"</span> cortex.
-                        </p>
-                      </div>
+                )}
+
+                {activeView === "tags" && allTags.length > 0 && (
+                  <div className="flex flex-wrap gap-3 animate-in slide-in-from-bottom duration-700">
+                    {allTags.map(tag => (
                       <button 
-                        onClick={() => setIsAddModalOpen(true)}
-                        className="bg-gray-900 text-white px-14 py-6 rounded-[2rem] text-[12px] font-black uppercase tracking-[0.25em] hover:bg-accent transition-all shadow-2xl hover:shadow-accent/40 active:scale-95 flex items-center gap-4"
+                        key={tag}
+                        onClick={() => setSearchQuery(tag)}
+                        className={`text-[10px] font-black border px-5 py-2.5 rounded-full transition-all uppercase tracking-[0.15em] active:scale-90 ${
+                          searchQuery === tag ? "bg-accent border-accent text-white shadow-xl shadow-accent/30" : "bg-white border-gray-200 text-gray-400 hover:border-accent hover:text-accent"
+                        }`}
                       >
-                         Initialize Capture
+                        #{tag}
                       </button>
-                    </div>
+                    ))}
                   </div>
                 )}
               </div>
-            )}
-          </div>
-        </>
-      )}
-    </main>
-  </div>
+
+              {activeView === "insights" ? (
+                <div className="animate-in fade-in zoom-in-95 duration-700">
+                  <InsightsDashboard />
+                </div>
+              ) : (
+                <>
+                  {/* Independent Graph Section */}
+                  {showGraph && (
+                    <div className="mb-20 animate-in zoom-in-95 fade-in duration-700">
+                      <div className="bg-white rounded-[4rem] border border-gray-100 p-8 shadow-[0_20px_50px_rgba(0,0,0,0.05)] relative">
+                        <div className="absolute top-12 left-12 z-10 flex items-center gap-4">
+                           <div className="p-3 bg-accent/10 rounded-2xl text-accent">
+                            <Zap size={20} fill="currentColor" />
+                           </div>
+                           <div>
+                            <h3 className="text-[11px] font-black text-gray-900 uppercase tracking-[0.4em]">Neural Topology</h3>
+                            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Active Focus: {searchQuery || activeCollect || "Global"}</p>
+                           </div>
+                        </div>
+                        <KnowledgeGraph 
+                          tag={searchQuery} 
+                          platform={activeCollect || undefined} 
+                          onNodeClick={(name) => setSearchQuery(name)}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Article Results Area */}
+                  <div className="space-y-12">
+                    <div className="flex items-center gap-6">
+                      <h3 className="text-[11px] font-black text-gray-400 uppercase tracking-[0.5em] whitespace-nowrap">
+                        {loading ? "Decrypting Signals..." : "Signal Feed"}
+                      </h3>
+                      <div className="flex-1 h-[1px] bg-gray-200/50" />
+                      {articles.length > 0 && (
+                        <span className="text-[10px] font-black text-accent bg-accent/5 px-3 py-1 rounded-lg">
+                          {articles.length} OBJECTS FOUND
+                        </span>
+                      )}
+                    </div>
+
+                    {loading ? (
+                      <div className="py-44 flex flex-col items-center justify-center gap-10">
+                        <div className="relative">
+                          <div className="absolute inset-0 animate-ping bg-accent/10 rounded-full scale-150" />
+                           <div className="absolute inset-0 animate-pulse bg-accent/5 rounded-full scale-125" />
+                          <Loader2 className="animate-spin text-accent relative" size={72} strokeWidth={2.5} />
+                        </div>
+                        <p className="text-[13px] font-black uppercase tracking-[0.6em] animate-pulse text-gray-400">Syncing Knowledge Base...</p>
+                      </div>
+                    ) : (
+                      <div className="relative">
+                        {/* RSS Feed Management Section */}
+                        {activeView === "collects" && activeCollect === "rss" && (
+                          <div className="mb-20 animate-in fade-in slide-in-from-top duration-700">
+                            <div className="flex items-center justify-between mb-8 px-1">
+                              <div>
+                                <h3 className="text-sm font-black uppercase tracking-[0.4em] text-emerald-600 mb-2">Automated Streams</h3>
+                                <p className="text-[11px] text-muted-foreground font-bold uppercase tracking-widest">Active Neural Subscriptions ({COLLECTS.find(c => c.id === "rss")?.label})</p>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_10px_rgba(16,185,129,0.5)]" />
+                                <span className="text-[10px] font-black text-emerald-500 uppercase tracking-[0.2em]">Real-time Polling Active</span>
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                              <FeedsList />
+                            </div>
+                            <div className="mt-12 h-[1px] bg-gradient-to-r from-emerald-100/50 via-gray-100 to-transparent" />
+                          </div>
+                        )}
+
+                        {articles.length > 0 ? (
+                          <div className="columns-1 md:columns-2 lg:columns-3 gap-10 space-y-10 pb-40">
+                            {articles.map((article: any, index) => (
+                              <div key={article.id} className="animate-in fade-in slide-in-from-bottom-10 duration-700" style={{ animationDelay: `${index * 50}ms` }}>
+                                <ArticleCard 
+                                  title={article.title || (article.platform ? `${article.platform.charAt(0).toUpperCase() + article.platform.slice(1)} Post` : "New Entry")}
+                                  summary={article.summary || article.clean_text?.substring(0, 160) || "Processing neural weight..."}
+                                  url={article.url}
+                                  tags={JSON.parse(article.tags || "[]")}
+                                  date={new Date(article.created_at).toLocaleDateString("en-GB", { day: 'numeric', month: 'short', year: 'numeric' })}
+                                  source={article.source}
+                                  platform={article.platform}
+                                  notes={article.notes}
+                                  isRead={!!article.is_read}
+                                  isStarred={!!article.is_starred}
+                                  onAddNote={() => setSelectedArticleForNote(article)}
+                                  onToggleRead={() => handleToggleRead(article)}
+                                  onToggleStar={() => handleToggleStar(article)}
+                                  onDelete={() => handleDelete(article.id)}
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="w-full flex justify-center py-20 animate-in zoom-in-95 duration-700">
+                            <div className="text-center border-2 border-dashed border-gray-100 rounded-[5rem] bg-white/50 backdrop-blur-md max-w-2xl w-full flex flex-col items-center gap-12 p-24 shadow-2xl shadow-gray-200/50">
+                              <div className="w-36 h-36 bg-gray-50 rounded-[3rem] flex items-center justify-center text-gray-200 rotate-12 hover:rotate-0 transition-transform duration-1000 shadow-inner">
+                                <SearchIcon size={64} strokeWidth={1} />
+                              </div>
+                              <div className="space-y-4">
+                                <p className="text-3xl font-black text-gray-900 tracking-tighter">Synaptic Field Empty</p>
+                                <p className="text-sm text-gray-400 font-medium leading-relaxed max-w-sm mx-auto uppercase tracking-widest text-[10px]">
+                                   No entities identified in the cortex.
+                                </p>
+                              </div>
+                              <button 
+                                onClick={() => setIsAddModalOpen(true)}
+                                className="bg-gray-900 text-white px-14 py-6 rounded-[2rem] text-[12px] font-black uppercase tracking-[0.25em] hover:bg-accent transition-all shadow-2xl hover:shadow-accent/40 active:scale-95 flex items-center gap-4"
+                              >
+                                 Initialize Capture
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Load More Button */}
+                        {hasMore && (
+                          <div className="mt-20 flex justify-center pb-20">
+                            <button 
+                              onClick={loadMore}
+                              disabled={loadingMore}
+                              className="px-12 py-4 bg-white border border-gray-100 rounded-3xl text-[10px] font-black uppercase tracking-[0.3em] hover:bg-gray-100 transition-all shadow-xl shadow-gray-200/20 disabled:opacity-50 flex items-center gap-3"
+                            >
+                              {loadingMore ? (
+                                <>
+                                  <Loader2 className="animate-spin text-accent" size={16} />
+                                  <span>Syncing...</span>
+                                </>
+                              ) : (
+                                "Sync More Patterns"
+                              )}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
 
   <AddThoughtModal 
     isOpen={isAddModalOpen} 
     onClose={() => setIsAddModalOpen(false)} 
-    onSuccess={() => loadArticles(fetchParams)}
+    onSuccess={() => {
+      setIsAddModalOpen(false);
+      refresh();
+    }}
   />
 
-  <ArticleNoteModal
-    isOpen={!!selectedArticleForNote}
-    article={selectedArticleForNote}
-    onClose={() => setSelectedArticleForNote(null)}
-    onSuccess={() => loadArticles(fetchParams)}
-  />
-</div>
+    <ArticleNoteModal
+      isOpen={!!selectedArticleForNote}
+      article={selectedArticleForNote}
+      onClose={() => setSelectedArticleForNote(null)}
+      onSuccess={() => refresh()}
+    />
+
+    {/* Error Toast */}
+    {errorToast && (
+      <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 bg-red-600 text-white px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 duration-300">
+        <Zap size={18} className="fill-white" />
+        <span className="font-medium text-sm">{errorToast}</span>
+        <button onClick={() => setErrorToast(null)} className="ml-2 hover:opacity-70">
+          <X size={16} />
+        </button>
+      </div>
+    )}
+  </div>
 );
 }
 
 function FeedsList() {
-  const [feeds, setFeeds] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const loadFeeds = async () => {
-    try {
-      const resp = await fetch("http://localhost:8000/api/feeds");
-      const data = await resp.json();
-      setFeeds(data.feeds.filter((f: any) => f.is_active));
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadFeeds();
-  }, []);
+  const { feeds, loading, deleteFeed, refresh: loadFeeds } = useFeeds();
 
   if (loading) return (
     <div className="col-span-full py-12 flex justify-center">
@@ -384,8 +460,13 @@ function FeedsList() {
           </div>
           <button 
             onClick={async () => {
-              await fetch(`http://localhost:8000/api/feeds/${feed.id}`, { method: "DELETE" });
-              loadFeeds();
+              if (confirm("Remove this stream?")) {
+                try {
+                  await deleteFeed(feed.id);
+                } catch (e: any) {
+                  alert(e.message);
+                }
+              }
             }}
             className="w-8 h-8 rounded-xl flex items-center justify-center text-muted-foreground hover:text-red-500 hover:bg-red-50 transition-all opacity-0 group-hover:opacity-100"
           >

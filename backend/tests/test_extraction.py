@@ -8,68 +8,59 @@ from pathlib import Path
 backend_path = Path("/Users/swathish/Workspaces/personal-apps/second-brain/backend")
 sys.path.append(str(backend_path))
 
-from agents.intake_agent import extract_web_article, extract_twitter, extract_youtube_content, extract_linkedin
+from extractors.registry import registry
 from collectors.rss_collector import fetch_feed
 import feedparser
 
 TEST_URLS = {
     "linkedin": "https://www.linkedin.com/posts/addyosmani_ai-programming-softwareengineering-activity-7437021935294844928-y20v?utm_source=social_share_send&utm_medium=member_desktop_web&rcm=ACoAAA6W0P8Bkxs6dQZLR5p8ph2LAHWU9zsCqmg",
     "twitter": "https://x.com/hooeem/status/2030720614752039185?s=20",
+    "twitter_junk": "https://x.com/UnslothAI/status/2031371292495196400?s=20",
+    "twitter_regression": "https://x.com/arpit_bhayani/status/2031938135740072404?s=20",
     "youtube": "https://youtu.be/T5LHXiTncp0?si=hPuJqwtlbgL5IYGu",
     "medium": "https://medium.com/@ilgyrd/ordinary-least-squares-closed-form-solution-the-dart-way-d7c0ee0e0d02",
     "rss": "https://feeds.feedburner.com/Archdaily",
     "substack_note": "https://substack.com/@richholmes/note/c-213505667?r=6am0s&utm_source=notes-share-action&utm_medium=web"
 }
 
+async def test_extractor(name, url, platform=None):
+    print(f"\n[{name}] Testing {url}...")
+    extractor = registry.get_extractor_for_url(url, platform=platform)
+    print(f"   Using Extractor: {extractor.__class__.__name__}")
+    data = await extractor.extract(url)
+    print(f"   Status: {data.get('extraction_status', 'failed')}")
+    print(f"   Extractor ID: {data.get('_extractor')}")
+    text = data.get('clean_text', '')
+    print(f"   Snippet: {text[:150]}...")
+    return data
+
 async def run_tests():
-    print("🚀 Starting Extraction Verification...")
+    print("🚀 Starting Modular Extraction Verification...")
     
-    # 1. LinkedIn (JS-heavy, should use Playwright)
-    print("\n[1/6] Testing LinkedIn...")
-    li_data = await extract_linkedin(TEST_URLS["linkedin"])
-    print(f"   Status: {li_data.get('extraction_status', 'failed')}")
-    print(f"   Extractor: {li_data.get('_extractor')}")
-    print(f"   Word Count: {li_data.get('word_count', 0)}")
-    
-    # 2. Twitter (JS-heavy, should use Playwright)
-    print("\n[2/6] Testing Twitter...")
-    tw_data = await extract_twitter(TEST_URLS["twitter"])
-    print(f"   Status: {tw_data.get('extraction_status', 'failed')}")
-    print(f"   Extractor: {tw_data.get('_extractor')}")
-    print(f"   Content Snippet: {tw_data.get('clean_text', '')[:100]}...")
-    
-    # 3. YouTube (Should use Transcript API)
-    print("\n[3/6] Testing YouTube...")
-    # extract_youtube_content expects an article dict
-    yt_data = await extract_youtube_content({"url": TEST_URLS["youtube"]})
-    print(f"   Status: {yt_data.get('extraction_status', 'failed')}")
-    print(f"   Extractor: {yt_data.get('_extractor')}")
-    print(f"   Transcript Snippet: {yt_data.get('clean_text', '')[:100]}...")
-    
-    # 4. Medium (Trafilatura/Newspaper3k)
-    print("\n[4/6] Testing Medium...")
-    md_data = await extract_web_article(TEST_URLS["medium"])
-    print(f"   Status: {md_data.get('extraction_status', 'failed')}")
-    print(f"   Title: {md_data.get('title', 'Unknown')}")
-    print(f"   Extractor: {md_data.get('_extractor')}")
-    
-    # 5. RSS Feed (Feedparser)
-    print("\n[5/6] Testing RSS Feed...")
+    # Platform specific extractors
+    await test_extractor("LinkedIn", TEST_URLS["linkedin"], "linkedin")
+    await test_extractor("Twitter", TEST_URLS["twitter"], "twitter")
+    await test_extractor("Twitter Junk", TEST_URLS["twitter_junk"], "twitter")
+    await test_extractor("Twitter Regression", TEST_URLS["twitter_regression"], "twitter")
+    await test_extractor("YouTube", TEST_URLS["youtube"], "youtube")
+    await test_extractor("Medium", TEST_URLS["medium"], "web")
+    await test_extractor("Substack Note", TEST_URLS["substack_note"], "web")
+
+    # RSS Feed (Special case, uses collector)
+    print("\n[RSS] Testing Archdaily...")
     xml_content, _, _ = await fetch_feed({"url": TEST_URLS["rss"]})
     if xml_content:
         parsed = feedparser.parse(xml_content)
-        print(f"   Found {len(parsed.entries)} entries in feed.")
+        print(f"   Found {len(parsed.entries)} entries.")
         if parsed.entries:
-            print(f"   Sample Title: {parsed.entries[0]['title']}")
-    else:
-        print("   Failed to fetch RSS feed.")
-        
-    # 6. Substack Note (Should use Playwright as fallback if Trafilatura fails)
-    print("\n[6/6] Testing Substack Note...")
-    ss_data = await extract_web_article(TEST_URLS["substack_note"])
-    print(f"   Status: {ss_data.get('extraction_status', 'failed')}")
-    print(f"   Word Count: {len(ss_data.get('clean_text', '').split())}")
-    print(f"   Text Snippet: {ss_data.get('clean_text', '')[:100]}...")
+            print(f"   Sample: {parsed.entries[0]['title']}")
+
+    # Vision Fallback (Explicitly calling it)
+    print("\n[Vision] Testing explicit fallback...")
+    vision = registry.get_extractor_for_url(TEST_URLS["twitter"], platform="vision")
+    v_data = await vision.extract(TEST_URLS["twitter"])
+    print(f"   Vision Status: {v_data.get('extraction_status')}")
+    print(f"   Vision Text: {v_data.get('clean_text', '')[:150]}...")
 
 if __name__ == "__main__":
     asyncio.run(run_tests())

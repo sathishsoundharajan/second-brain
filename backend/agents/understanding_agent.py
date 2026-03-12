@@ -39,6 +39,7 @@ Article text:
 
 Respond with ONLY this JSON (no markdown, no explanation, no preamble):
 {{
+  "title": "A punchy, descriptive title for this content (keep existing if good)",
   "summary": "2-3 sentences explaining what this is about and why it matters",
   "tags": ["tag1", "tag2", "tag3"],
   "entities": {{
@@ -52,6 +53,7 @@ Respond with ONLY this JSON (no markdown, no explanation, no preamble):
 }}
 
 Rules:
+- title: Generate a descriptive title if the current one is "(no title)", generic, or missing context (e.g. "YouTube Video" -> "How to build a Second Brain").
 - tags: 3-7 lowercase hyphenated tags
 - entities: only real, specific names — not generic words
 - summary: IF the article text says "No transcript available" or "Extraction failed" and the title is generic, your summary MUST be "Content could not be fully extracted. Preserving URL for manual review."
@@ -73,6 +75,7 @@ async def call_ollama(prompt: str) -> Optional[str]:
                 json={
                     "model": settings.OLLAMA_MODEL,
                     "prompt": prompt,
+                    "format": "json",
                     "stream": False,
                     "options": {
                         "temperature": 0.1,  # Low temp for consistent JSON
@@ -208,8 +211,23 @@ async def understand_article(article: dict) -> dict:
         if parsed:
             tags = normalise_tags(parsed.get("tags", []))
             entities = normalise_entities(parsed.get("entities", {}))
+            
+            # Title Enrichment Logic
+            ai_title = parsed.get("title", "").strip()
+            final_title = title
+            
+            # If current title is empty, "(no title)", or look like a generic placeholder
+            generic_titles = (
+                "(no title)", "twitter post", "linkedin post", "untethered node", 
+                "sign up | linkedin", "login | linkedin", "linkedin", "x.com", "youtube"
+            )
+            is_generic = not title or title.lower().strip() in generic_titles
+            if is_generic and ai_title and ai_title.lower() not in generic_titles and ai_title not in ("Unknown", ""):
+                logger.info("Enriching generic title '%s' -> '%s'", title, ai_title)
+                final_title = ai_title
 
             return {
+                "title": final_title,
                 "summary": parsed.get("summary", "")[:1000],
                 "tags": json.dumps(tags),
                 "difficulty": parsed.get("difficulty", "intermediate"),

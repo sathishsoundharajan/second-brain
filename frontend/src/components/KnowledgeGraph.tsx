@@ -108,7 +108,7 @@ export function KnowledgeGraph({
       .attr("text-anchor", "middle")
       .attr("font-size", "10px")
       .attr("font-weight", "600")
-      .attr("fill", "#171717")
+      .attr("fill", "currentColor")
       .text((d) => d.name);
 
     simulation.on("tick", () => {
@@ -152,14 +152,14 @@ export function KnowledgeGraph({
     }
   }, [data]);
 
-  if (loading) return <div className="w-full h-[500px] flex items-center justify-center text-muted-foreground animate-pulse bg-white border border-muted rounded-2xl">Visualizing knowledge graph...</div>;
+  if (loading) return <div className="w-full h-[500px] flex items-center justify-center text-muted-foreground animate-pulse bg-card border border-border rounded-2xl">Visualizing knowledge graph...</div>;
 
   return (
-    <div className="relative border border-muted rounded-2xl bg-white overflow-hidden group">
+    <div className="relative border border-border rounded-2xl bg-card overflow-hidden group">
       <svg ref={svgRef} className="w-full h-[500px]" />
       
       {selectedNode && (
-        <div className="absolute top-4 right-4 w-64 bg-white/95 backdrop-blur border border-muted p-4 rounded-xl shadow-xl animate-in fade-in slide-in-from-right-4 transition-all z-10">
+        <div className="absolute top-4 right-4 w-64 bg-card/95 backdrop-blur border border-border p-4 rounded-xl shadow-xl animate-in fade-in slide-in-from-right-4 transition-all z-10">
           <button 
             onClick={() => setSelectedNode(null)}
             className="absolute top-2 right-2 text-muted-foreground hover:text-accent p-1"
@@ -173,7 +173,7 @@ export function KnowledgeGraph({
           <h4 className="text-sm font-bold mb-1">{selectedNode.name}</h4>
           <p className="text-[10px] text-muted-foreground mb-4">Linked across {selectedNode.count} curated insights.</p>
           <div className="space-y-4">
-            <div className="text-[9px] font-bold text-muted-foreground uppercase border-b border-muted pb-1">Contextual Connections</div>
+            <div className="text-[9px] font-bold text-muted-foreground uppercase border-b border-border pb-1">Contextual Connections</div>
             <div className="flex flex-wrap gap-1">
               <span className="text-[9px] bg-muted px-2 py-1 rounded text-foreground font-mono">Linked Intelligence</span>
             </div>

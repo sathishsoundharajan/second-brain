@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { X, Save, MessageSquare, Loader2 } from "lucide-react";
+import { updateArticle, exportArticle as apiExportArticle } from "@/lib/api";
 
 interface ArticleNoteModalProps {
   isOpen: boolean;
@@ -42,16 +43,10 @@ export function ArticleNoteModal({ isOpen, onClose, article, onSuccess }: Articl
     setSaveStatus("saving");
     try {
       const tagsArray = tagsInput.split(",").map(t => t.trim()).filter(t => t !== "");
-      const resp = await fetch(`http://localhost:8000/api/articles/${article.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          notes,
-          tags: JSON.stringify(tagsArray)
-        }),
+      await updateArticle(article.id, { 
+        notes,
+        tags: JSON.stringify(tagsArray)
       });
-
-      if (!resp.ok) throw new Error("Failed to save note");
       
       setSaveStatus("saved");
       onSuccess();
@@ -66,8 +61,7 @@ export function ArticleNoteModal({ isOpen, onClose, article, onSuccess }: Articl
 
   const handleExport = async () => {
     try {
-      const resp = await fetch(`http://localhost:8000/api/articles/${article.id}/export`);
-      const data = await resp.json();
+      const data = await apiExportArticle(article.id);
       
       const blob = new Blob([data.markdown], { type: "text/markdown" });
       const url = window.URL.createObjectURL(blob);

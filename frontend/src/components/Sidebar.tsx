@@ -20,7 +20,7 @@ const bottomItems = [
 
 export function Sidebar({ onNavigate, activeId = "inbox" }: SidebarProps) {
   return (
-    <aside className="w-16 md:w-20 border-r border-muted bg-white h-screen sticky top-0 flex flex-col items-center py-8 z-50">
+    <aside className="w-16 md:w-20 border-r border-border bg-card h-screen sticky top-0 flex flex-col items-center py-8 z-50 transition-colors duration-300">
       <div className="mb-12">
         <div 
           className="w-10 h-10 bg-accent rounded-xl flex items-center justify-center text-white shadow-lg shadow-accent/20 cursor-pointer hover:scale-105 active:scale-95 transition-transform"

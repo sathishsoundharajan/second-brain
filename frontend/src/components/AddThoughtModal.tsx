@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { X, Link as LinkIcon, Type, Plus, Loader2 } from "lucide-react";
+import { createArticle } from "@/lib/api";
 
 interface AddThoughtModalProps {
   isOpen: boolean;
@@ -26,20 +27,12 @@ export function AddThoughtModal({ isOpen, onClose, onSuccess }: AddThoughtModalP
 
     try {
       const tagsArray = tagsInput.split(",").map(t => t.trim()).filter(t => t !== "");
-      const resp = await fetch("http://localhost:8000/api/articles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          url, 
-          source: "web_frontend",
-          notes,
-          tags: JSON.stringify(tagsArray)
-        }),
+      const data = await createArticle({ 
+        url, 
+        source: "web_frontend",
+        notes,
+        tags: JSON.stringify(tagsArray)
       });
-
-      if (!resp.ok) throw new Error("Failed to save thought");
-      
-      const data = await resp.json();
       if (data.duplicate) {
         setError("This thought is already in your brain.");
       } else {

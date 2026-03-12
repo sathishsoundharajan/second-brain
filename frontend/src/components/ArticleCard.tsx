@@ -10,16 +10,45 @@ interface ArticleCardProps {
   source: string;
   platform?: string;
   notes?: string;
+  isRead?: boolean;
+  isStarred?: boolean;
   onAddNote?: () => void;
+  onToggleRead?: () => void;
+  onToggleStar?: () => void;
+  onDelete?: () => void;
 }
 
-export function ArticleCard({ title, summary, url, tags, date, source, platform, notes, onAddNote }: ArticleCardProps) {
+export function ArticleCard({ 
+  title, summary, url, tags, date, source, platform, notes, 
+  isRead, isStarred, onAddNote, onToggleRead, onToggleStar, onDelete 
+}: ArticleCardProps) {
   return (
     <div className="bg-card border border-muted rounded-2xl p-6 transition-all hover:border-accent hover:shadow-xl hover:shadow-accent/5 group h-fit mb-6 break-inside-avoid-column">
       <div className="flex items-center justify-between mb-4">
         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{date}</span>
         <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-           <button className="text-muted-foreground hover:text-accent p-1">
+          <button 
+            onClick={(e) => { e.preventDefault(); onToggleStar?.(); }}
+            className={`p-1.5 rounded-lg transition-colors ${isStarred ? 'text-amber-500 bg-amber-500/10' : 'text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10'}`}
+            title={isStarred ? "Unstar" : "Star"}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill={isStarred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          </button>
+          <button 
+            onClick={(e) => { e.preventDefault(); onToggleRead?.(); }}
+            className={`p-1.5 rounded-lg transition-colors ${isRead ? 'text-emerald-500 bg-emerald-500/10' : 'text-muted-foreground hover:text-emerald-500 hover:bg-emerald-500/10'}`}
+            title={isRead ? "Mark Unread" : "Mark Read"}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          </button>
+          <button 
+            onClick={(e) => { e.preventDefault(); if(confirm('Delete this thought permanently?')) onDelete?.(); }}
+            className="p-1.5 rounded-lg text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-colors"
+            title="Delete"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+          </button>
+          <button className="text-muted-foreground hover:text-accent p-1">
             <MoreHorizontal size={16} />
           </button>
         </div>
