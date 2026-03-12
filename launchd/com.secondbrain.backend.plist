@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  macOS launchd service for Second Brain backend.
+
+  INSTALL:
+    1. Edit SECOND_BRAIN_PATH below to your actual project path
+    2. cp launchd/com.secondbrain.backend.plist ~/Library/LaunchAgents/
+    3. launchctl load ~/Library/LaunchAgents/com.secondbrain.backend.plist
+
+  MANAGE:
+    Start:   launchctl start com.secondbrain.backend
+    Stop:    launchctl stop com.secondbrain.backend
+    Logs:    tail -f /tmp/secondbrain.log
+    Unload:  launchctl unload ~/Library/LaunchAgents/com.secondbrain.backend.plist
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.secondbrain.backend</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <!-- EDIT THIS PATH to your actual virtualenv python -->
+        <string>/Users/YOUR_USERNAME/second-brain/.venv/bin/python</string>
+        <string>-m</string>
+        <string>uvicorn</string>
+        <string>main:app</string>
+        <string>--host</string>
+        <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>8000</string>
+        <string>--log-level</string>
+        <string>info</string>
+    </array>
+
+    <!-- EDIT THIS to your actual project path -->
+    <key>WorkingDirectory</key>
+    <string>/Users/YOUR_USERNAME/second-brain/backend</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <!-- EDIT THIS to your actual project path -->
+        <key>PYTHONPATH</key>
+        <string>/Users/YOUR_USERNAME/second-brain/backend</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/secondbrain.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/tmp/secondbrain_error.log</string>
+</dict>
+</plist>

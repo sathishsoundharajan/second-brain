@@ -1,0 +1,37 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+.python-version
+
+# Configuration & Secrets
+.env
+.env.local
+
+# Databases and Local Data
+data/
+**/data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+logs/
+**/logs/
+*.log
+
+# System & IDE
+.DS_Store
+.idea/
+.vscode/
+
+# Web dependencies
+node_modules/
+.next/
+dist/
