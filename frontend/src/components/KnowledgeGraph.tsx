@@ -37,9 +37,9 @@ const CLUSTER_COLORS = [
 
 const TYPE_COLORS: Record<string, string> = {
   tool: "#FF5C39",
-  concept: "#171717",
-  person: "#000000",
-  article: "#ffffff", // Default for articles, will be overridden by cluster colors
+  concept: "#6366f1",
+  person: "#ec4899",
+  article: "#ffffff",
 };
 
 export function KnowledgeGraph({ 
@@ -94,8 +94,8 @@ export function KnowledgeGraph({
       .selectAll("line")
       .data(data.links)
       .join("line")
-      .attr("stroke", (d: any) => d.type === 'article_entity_link' ? "#f1f5f9" : "#E5E5E5")
-      .attr("stroke-opacity", (d: any) => d.type === 'article_entity_link' ? 0.3 : 0.6)
+      .attr("stroke", "#94a3b8")
+      .attr("stroke-opacity", (d: any) => d.type === 'article_entity_link' ? 0.2 : 0.4)
       .attr("stroke-width", (d) => Math.sqrt(d.weight) + 0.5)
       .attr("stroke-dasharray", (d: any) => d.type === 'article_entity_link' ? "4 4" : "none");
 
@@ -115,17 +115,30 @@ export function KnowledgeGraph({
         }
         return TYPE_COLORS[d.type] || "#737373";
       })
-      .attr("stroke", (d) => d.type === 'article' ? "rgba(255,255,255,0.5)" : "#fff")
-      .attr("stroke-width", (d) => d.type === 'article' ? 1 : 2)
+      .attr("stroke", "white")
+      .attr("stroke-width", 2)
       .attr("class", (d) => d.type === 'article' ? "animate-pulse" : "");
 
     node.append("text")
       .attr("dy", (d) => (d.type === 'article' ? 14 : Math.sqrt(d.count) * 4 + 16))
       .attr("text-anchor", "middle")
-      .attr("font-size", (d) => d.type === 'article' ? "8px" : "10px")
-      .attr("font-weight", (d) => d.type === 'article' ? "400" : "600")
-      .attr("fill", (d) => d.type === 'article' ? "#94a3b8" : "currentColor")
+      .attr("font-size", (d) => d.type === 'article' ? "9px" : "11px")
+      .attr("font-weight", (d) => d.type === 'article' ? "500" : "800")
+      .attr("class", "fill-slate-600 dark:fill-slate-300 font-mono")
       .text((d) => d.name.length > 20 ? d.name.substring(0, 17) + "..." : d.name);
+
+    // Cluster labels layer (spatial labels)
+    const clusterLabels = g.append("g")
+      .selectAll("text")
+      .data(clusters.filter(c => c.label !== "null"))
+      .join("text")
+      .attr("font-size", "48px")
+      .attr("font-weight", "900")
+      .attr("fill", "var(--foreground)")
+      .attr("fill-opacity", 0.08)
+      .attr("text-anchor", "middle")
+      .attr("pointer-events", "none")
+      .text(d => d.label.toUpperCase());
 
     simulation.on("tick", () => {
       link
@@ -135,10 +148,19 @@ export function KnowledgeGraph({
         .attr("y2", (d: any) => d.target.y);
 
       node.attr("transform", (d: any) => `translate(${d.x},${d.y})`);
+
+      // Update cluster label positions
+      clusterLabels.attr("transform", d => {
+        const clusterNodes = data.nodes.filter(n => n.cluster_id === d.id);
+        if (clusterNodes.length === 0) return "translate(0,0)";
+        const avgX = d3.mean(clusterNodes, n => n.x);
+        const avgY = d3.mean(clusterNodes, n => n.y);
+        return `translate(${avgX},${avgY})`;
+      });
     });
 
     const zoom = d3.zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.5, 5])
+      .scaleExtent([0.1, 10]) // Increased zoom range
       .on("zoom", (event) => g.attr("transform", event.transform));
 
     svg.call(zoom);
@@ -172,21 +194,22 @@ export function KnowledgeGraph({
   //  Legend and Clusters
   // ─────────────────────────────────────────────────────────────
   
-  const clusters = data ? Array.from(new Set(data.nodes.map(n => n.cluster_id).filter(id => id !== undefined)))
+  const clusters = data ? Array.from(new Set(data.nodes.map(n => n.cluster_id).filter(id => id !== undefined && id !== null)))
     .map(id => {
       const node = data.nodes.find(n => n.cluster_id === id);
       return { id, label: node?.thematic_label || `Cluster ${id}` };
-    }) : [];
+    })
+    .filter(c => c.label && c.label.toLowerCase() !== "null" && !c.label.startsWith("Cluster")) : [];
 
   return (
-    <div className="relative w-full h-[500px] bg-slate-950 overflow-hidden rounded-xl border border-slate-800 shadow-2xl">
+    <div className="relative w-full h-[600px] bg-[var(--background)] overflow-hidden rounded-[2.5rem] border border-[var(--border)] shadow-2xl transition-colors duration-500">
       <svg ref={svgRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
       
       {/* Legend Overlay */}
       {clusters.length > 0 && (
-        <div className="absolute top-4 right-4 p-4 bg-slate-900/80 backdrop-blur-md border border-white/10 rounded-lg shadow-xl max-w-xs z-10 transition-all hover:bg-slate-900">
-          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Thematic Clusters</h3>
-          <div className="space-y-2 max-h-[250px] overflow-y-auto pr-2 custom-scrollbar">
+        <div className="absolute top-8 right-8 p-6 bg-[var(--card)]/95 backdrop-blur-2xl border border-[var(--border)] rounded-[2.5rem] shadow-2xl max-w-xs z-10 transition-all">
+          <h3 className="text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-[0.4em] mb-6">Neural Clusters</h3>
+          <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
             {clusters.map((cluster) => (
               <div key={cluster.id} className="flex items-center gap-3 group animate-in slide-in-from-right-4 duration-300">
                 <div 
@@ -195,7 +218,7 @@ export function KnowledgeGraph({
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm text-slate-200 truncate group-hover:text-blue-400 transition-colors">
+                    <span className="text-[13px] font-bold text-[var(--foreground)] truncate group-hover:text-accent transition-colors">
                       {cluster.label}
                     </span>
                     <button

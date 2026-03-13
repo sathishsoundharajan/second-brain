@@ -68,10 +68,10 @@ export function InsightsDashboard() {
             <div className="w-12 h-12 bg-accent/10 rounded-2xl flex items-center justify-center text-accent mb-8">
               <Anchor size={24} />
             </div>
-            <h4 className="text-[11px] font-black uppercase tracking-[0.4em] text-muted-foreground mb-2">Primary Synapse</h4>
+            <h4 className="text-[11px] font-black uppercase tracking-[0.4em] text-muted-foreground mb-2">Core Focus</h4>
             <h3 className="text-4xl font-black tracking-tighter text-foreground mb-4">{data.most_central.name}</h3>
             <p className="text-xs text-muted-foreground font-medium leading-relaxed">
-              This {data.most_central.type} is the gravitational center of your current knowledge web, bridging the most disparate clusters.
+              This {data.most_central.type} connects the most topics in your library right now.
             </p>
           </div>
         </div>
@@ -84,8 +84,8 @@ export function InsightsDashboard() {
             <TrendingUp size={24} />
           </div>
           <div>
-            <h4 className="text-[11px] font-black uppercase tracking-[0.4em] text-muted-foreground">Trending Intelligence</h4>
-            <p className="text-[10px] font-bold text-foreground uppercase tracking-widest">Rapidly Expanding Clusters</p>
+            <h4 className="text-[11px] font-black uppercase tracking-[0.4em] text-muted-foreground">Growing Topics</h4>
+            <p className="text-[10px] font-bold text-foreground uppercase tracking-widest">Most active this week</p>
           </div>
         </div>
         
@@ -121,8 +121,8 @@ export function InsightsDashboard() {
               <Compass size={24} />
             </div>
             <div>
-              <h4 className="text-[11px] font-black uppercase tracking-[0.4em] text-accent">Knowledge Frontiers</h4>
-              <p className="text-xs font-medium text-background/60">Isolated information fragments waiting for connection.</p>
+              <h4 className="text-[11px] font-black uppercase tracking-[0.4em] text-accent">Knowledge Gaps</h4>
+              <p className="text-xs font-medium text-background/60">Isolated topics that haven't been connected to your main themes yet.</p>
             </div>
           </div>
           <button className="px-8 py-3 bg-background text-foreground rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] hover:bg-accent hover:text-white transition-all whitespace-nowrap">

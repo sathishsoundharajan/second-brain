@@ -1,5 +1,5 @@
 
-import { Inbox, LayoutGrid, Tags, Search, Settings, HelpCircle, LogOut, Zap } from "lucide-react";
+import { Inbox, LayoutGrid, Tags, Search, Settings, HelpCircle, LogOut, Zap, Network } from "lucide-react";
 
 interface SidebarProps {
   onNavigate?: (id: string) => void;
@@ -10,6 +10,7 @@ const navItems = [
   { icon: Inbox, label: "Inbox", id: "inbox" },
   { icon: LayoutGrid, label: "Collects", id: "collects" },
   { icon: Tags, label: "Tags", id: "tags" },
+  { icon: Network, label: "Knowledge Map", id: "graph" },
   { icon: Zap, label: "Insights", id: "insights" },
 ];
 

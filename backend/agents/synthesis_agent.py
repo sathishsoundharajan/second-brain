@@ -69,26 +69,26 @@ async def run_synthesis():
 async def synthesize_cluster(ctx: Dict[str, Any]):
     """Generates a deep-dive synthesis note for a single cluster."""
     prompt = f"""
-    You are the "Knowledge Synthesizer" for a Second Brain.
-    You are analyzing a thematic cluster labeled: "{ctx['label']}".
+    You are a Research Assistant for a user's Second Brain.
+    Your goal is to summarize a group of articles categorized under the theme: "{ctx['label']}".
     
-    Here is a summary of the articles in this cluster:
+    SOURCE MATERIALS:
     {ctx['context']}
     
-    TASK:
-    Write a cohesive "Synthesis Note" (200-300 words) that:
-    1. Summarizes the core knowledge in this cluster.
-    2. Identifies 3 key "Actionable Insights" or "Core Truths".
-    3. Suggests what a user should learn next based on this.
+    INSTRUCTIONS:
+    1. Write a grounded "Topic Review" (200-300 words).
+    2. Do NOT use flowery or hyperbolic language (no "synapses", "neural fields", "intellectual frontiers").
+    3. Identify 3 specific, actionable points mentioned in the sources.
+    4. List the key source articles you used.
     
-    Format as Markdown. Use a formal yet encouraging tone.
+    Format as clean Markdown.
     """
     
     try:
         content = await call_llm(prompt)
         if content:
             save_synthesis_article(
-                title=f"Synthesis: {ctx['label']}",
+                title=f"Review: {ctx['label']}",
                 summary=f"Automated deep-dive into the '{ctx['label']}' cluster.",
                 content=content,
                 cluster_id=ctx['id'],
@@ -102,25 +102,23 @@ async def synthesize_cross_cluster(contexts: List[Dict[str, Any]]):
     cluster_desc = "\n\n".join([f"CLUSTER: {c['label']}\n{c['context'][:500]}" for c in contexts])
     
     prompt = f"""
-    You are the "Grand Architect" of a Knowledge Graph.
-    You are looking at several distinct thematic clusters in a user's Second Brain:
+    You are a Knowledge Librarian. You are analyzing several distinct themes in a user's research database:
     
     {cluster_desc}
     
     TASK:
-    Discover the "Hidden Thread". 
-    1. How do these seemingly different topics relate to each other?
-    2. What is the "Higher Level" insight that emerges when you look at all of them at once?
-    3. Generate a "Trans-Thematic Thesis" (300-400 words).
+    1. Identify any practical overlap between these themes.
+    2. Summarize the user's recent research focus areas.
+    3. Write an "Overview" (300-400 words) that is strictly grounded in the content above.
     
-    Format as Markdown with a catchy title.
+    Avoid AI jargon. Be concise and functional.
     """
     
     try:
         content = await call_llm(prompt)
         if content:
             save_synthesis_article(
-                title=f"Executive Research Synthesis: {datetime.now().strftime('%Y-%m-%d')}",
+                title=f"Knowledge Overview: {datetime.now().strftime('%Y-%m-%d')}",
                 summary="A cross-cluster analysis identifying hidden connections between major themes.",
                 content=content,
                 cluster_id=-1, # -1 for global synthesis

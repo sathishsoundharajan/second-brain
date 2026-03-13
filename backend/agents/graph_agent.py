@@ -188,7 +188,7 @@ def run_nightly_analysis() -> dict:
         logger.warning("NetworkX not installed — skipping graph analysis")
         return {}
 
-    graph_data = build_graph_json(min_weight=2)
+    graph_data = build_graph_json(min_weight=1)
     if not graph_data["nodes"]:
         return {}
 
@@ -212,6 +212,7 @@ def run_nightly_analysis() -> dict:
             "name": top_node["name"],
             "type": top_node["type"],
             "score": round(bc[top_id], 3),
+            "description": f"This {top_node['type']} is the most connected element in your database."
         }
     except Exception:
         pass
@@ -282,3 +283,6 @@ async def run_loop(interval_seconds: int = 30):
         except Exception as e:
             logger.error("Graph agent loop error: %s", e, exc_info=True)
         await asyncio.sleep(interval_seconds)
+if __name__ == "__main__":
+    import asyncio
+    run_nightly_analysis()

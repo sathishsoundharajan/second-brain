@@ -46,18 +46,12 @@ async def get_insights():
         ).fetchone()
         
     if not row:
-        return {"trending_topics": [], "central_concepts": [], "suggested_connections": [], "generated_at": ""}
+        return {"insights": {}}
         
     try:
-        data = json.loads(row["detail"])
-        return {
-            "trending_topics": data.get("trending_topics", []),
-            "central_concepts": data.get("central_concepts", []),
-            "suggested_connections": data.get("suggested_connections", []),
-            "generated_at": data.get("generated_at", "")
-        }
+        return {"insights": json.loads(row["detail"])}
     except Exception:
-        return {"trending_topics": [], "central_concepts": [], "suggested_connections": [], "generated_at": ""}
+        return {"insights": {}}
 
 @router.get("/logs")
 async def get_logs(limit: int = Query(50), level: Optional[str] = None):

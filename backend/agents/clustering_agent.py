@@ -60,12 +60,15 @@ async def generate_thematic_labels(n_clusters: int):
             
         # Construct prompt for LLM
         prompt = f"""
-        I have a cluster of articles with the following titles:
-        {json.dumps(titles, indent=2)}
+        Article Titles:
+        {json.dumps(titles)}
         
-        Provide a concise, catchy, 2-3 word thematic label for this group of articles. 
-        Example: "Quantum Physics Research" or "Daily Productivity Hacks".
-        Return ONLY the label, no extra text.
+        Task: Create a 2-3 word category name for these articles.
+        Rules: 
+        1. Concise. 
+        2. No punctuation. 
+        3. NO conversational text.
+        4. ONLY the category name.
         """
         
         try:
@@ -79,7 +82,14 @@ async def generate_thematic_labels(n_clusters: int):
                     }
                 )
                 if resp.status_code == 200:
-                    label = resp.json().get('response', '').strip().replace('"', '')
+                    raw_label = resp.json().get('response', '').strip()
+                    # Take only the first line if multiple are returned
+                    label = raw_label.split('\n')[0].strip().strip('"').strip("'").strip('*').strip('-').strip()
+                    
+                    # If the label is still too long or contains conversational filler, fallback
+                    if not label or len(label) < 2 or len(label) > 50:
+                        label = f"Thematic Group {cluster_id + 1}"
+                    
                     logger.info(f"Generated label for Cluster {cluster_id}: {label}")
                     
                     with get_db() as conn:
@@ -92,5 +102,8 @@ async def generate_thematic_labels(n_clusters: int):
 
 if __name__ == "__main__":
     # For testing
+    import asyncio
+    asyncio.run(run_clustering())
+if __name__ == "__main__":
     import asyncio
     asyncio.run(run_clustering())

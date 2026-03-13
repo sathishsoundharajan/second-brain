@@ -67,15 +67,27 @@ def setup_scheduler():
         coalesce=True,
     )
 
-    # ── Nightly graph analysis (NetworkX) ────────────────────
+    # ── Nightly & Recurring Intelligence ────────────────────
     from agents.graph_agent import run_nightly_analysis
     from agents.synthesis_agent import run_synthesis
+    from agents.clustering_agent import run_clustering
 
+    # Analysis every 4 hours to keep Insights fresh
     scheduler.add_job(
         run_nightly_analysis,
-        trigger=CronTrigger(hour=2, minute=0),
-        id="graph_analysis",
-        name="Nightly NetworkX graph analysis",
+        trigger=IntervalTrigger(hours=4),
+        id="graph_analysis_recurring",
+        name="Recurring graph analysis",
+        max_instances=1,
+        coalesce=True,
+    )
+
+    # Clustering every 4 hours
+    scheduler.add_job(
+        run_clustering,
+        trigger=IntervalTrigger(hours=4),
+        id="clustering_recurring",
+        name="Recurring thematic clustering",
         max_instances=1,
         coalesce=True,
     )
@@ -83,8 +95,8 @@ def setup_scheduler():
     scheduler.add_job(
         run_synthesis,
         trigger=CronTrigger(hour=3, minute=0),
-        id="knowledge_synthesis",
-        name="Nightly knowledge synthesis (clusters)",
+        id="knowledge_synthesis_nightly",
+        name="Nightly knowledge synthesis",
         max_instances=1,
         coalesce=True,
     )

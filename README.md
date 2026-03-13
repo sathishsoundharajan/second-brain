@@ -6,18 +6,19 @@
 
 ```
 📱 Mobile: Any App → Share → Telegram Bot
-🖥  Browser: Extension → Right-click Save
+🖥  Browser: Extension → Deep Context (HTML/Selection)
 📺 YouTube: Auto-pull liked/saved (every 4h)
 📰 RSS/Blogs: Auto-pull feeds (every 4h)
         ↓
-[Agent 1] Extract full text (trafilatura / youtube-transcript-api)
-[Agent 2] Understand: summary, tags, entities (Ollama)
-[Agent 3] Graph: build knowledge co-occurrence map
-[Agent 4] Resurface: morning digest on Telegram
+[Agent 1] Modular Extractors (Twitter, LinkedIn, YouTube, Playwright + Vision Fallback)
+[Agent 2] Understanding: Summary, Tags, Thematic Density (Ollama)
+[Agent 3] Knowledge Graph: Semantic Clusters (K-Means) + D3 Visualization
+[Agent 4] Synthesis: High-level insights + Cross-cluster linking
+[Agent 5] Resurface: Morning digest on Telegram
         ↓
-SQLite + FTS5 — all your knowledge, locally
+SQLite + FTS5 — Vector Embeddings (Nomic) — All Local
         ↓
-localhost:3000 — reading queue, graph, search
+localhost:3000 — Inbox, Semantic Search, RAG Chat, Graph
 ```
 
 ## Quick Start
@@ -152,29 +153,29 @@ If Ollama is unavailable, Agent 2 falls back to rule-based keyword tagging autom
 ```
 second-brain/
 ├── backend/
-│   ├── main.py                  # FastAPI entry point + all API endpoints
+│   ├── main.py                  # FastAPI entry point
 │   ├── config.py                # Settings from .env
-│   ├── database.py              # SQLite schema + all DB helpers
-│   ├── scheduler.py             # APScheduler job definitions
+│   ├── database.py              # SQLite schema + Vector helpers
+│   ├── scheduler.py             # Global task orchestration
 │   ├── agents/
-│   │   ├── intake_agent.py      # Agent 1: text extraction
-│   │   ├── understanding_agent.py # Agent 2: Ollama enrichment
-│   │   ├── graph_agent.py       # Agent 3: knowledge graph
-│   │   └── resurfacing_agent.py # Agent 4: morning digest
+│   │   ├── intake_agent.py      # Master dispatcher for extraction
+│   │   ├── clustering_agent.py  # Thematic cluster detection (K-Means)
+│   │   ├── synthesis_agent.py   # High-level cognitive synthesis
+│   │   ├── search_agent.py      # Semantic & keyword search engine
+│   │   └── notification_agent.py # Telegram digest delivery
+│   ├── extractors/              # Modular extraction platform
+│   │   ├── base.py              # Extractor interface
+│   │   ├── vision.py            # Playwright + Multimodal Vision LLM fallback
+│   │   └── linkedin.py, twitter.py... platforms
 │   ├── collectors/
-│   │   ├── telegram_collector.py # Telegram bot (polling)
-│   │   ├── youtube_collector.py # YouTube API auto-pull
-│   │   └── rss_collector.py     # RSS/Atom auto-pull
-│   └── utils/
-│       └── platform_detector.py # URL → platform + content_type
-├── frontend/                    # Next.js app (Phase 4)
-├── extension/                   # Chrome extension (Phase 7)
-├── launchd/                     # macOS service config
-├── data/                        # SQLite database (gitignored)
-├── .env.example                 # Config template
-├── pyproject.toml               # Modern uv dependency management
-├── uv.lock                      # uv lockfile for reproducible builds
-└── setup.sh                     # One-command setup
+│   │   ├── telegram_collector.py
+│   │   ├── youtube_collector.py
+│   │   └── rss_collector.py
+│   └── data/                    # SQLite database + Logs
+├── frontend/                    # Next.js 14 Dashboard (PWA enabled)
+├── extension/                   # Chrome extension for Deep Context Capture
+├── setup.sh                     # Zero-config setup script
+└── uv.lock                      # Standard dependency lock
 ```
 
 ---
@@ -186,11 +187,11 @@ second-brain/
 | 1 | ✅ | Telegram bot + FastAPI + SQLite |
 | 2 | ✅ | YouTube API + RSS collectors |
 | 3 | ✅ | Content extraction (trafilatura) |
-| 4 | 🔜 | Next.js reading app |
-| 5 | ✅ | Ollama AI agents |
-| 6 | ✅ | Knowledge graph (NetworkX + D3) |
-| 7 | 🔜 | Chrome browser extension |
-| 8 | ✅ | macOS launchd production service |
+| 4 | ✅ | Next.js Dashboard + Knowledge Graph |
+| 5 | ✅ | Ollama AI Agents (Clustering, Synthesis) |
+| 6 | ✅ | Semantic Search & RAG (Ask Your Brain) |
+| 7 | ✅ | Chrome Extension (Deep Context) |
+| 8 | ✅ | PWA Support & Public Sharing |
 
 ---
 

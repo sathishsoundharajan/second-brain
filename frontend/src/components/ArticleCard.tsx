@@ -1,5 +1,5 @@
 
-import { MoreHorizontal, ExternalLink, MessageSquare } from "lucide-react";
+import { MoreHorizontal, ExternalLink, MessageSquare, BookOpen } from "lucide-react";
 
 interface ArticleCardProps {
   title: string;
@@ -18,19 +18,22 @@ interface ArticleCardProps {
   onToggleRead?: () => void;
   onToggleStar?: () => void;
   onDelete?: () => void;
+  onViewSynthesis?: (url: string) => void;
 }
 
 export function ArticleCard({ 
   title, summary, url, tags, date, source, platform, notes, 
-  isRead, isStarred, thematicLabel, onAddNote, onToggleRead, onToggleStar, onDelete 
+  isRead, isStarred, thematicLabel, onAddNote, onToggleRead, onToggleStar, onDelete,
+  onViewSynthesis
 }: ArticleCardProps) {
+  const isSynthesis = url?.startsWith('synthesis://') ?? false;
   return (
     <div className="bg-card border border-muted rounded-2xl p-6 transition-all hover:border-accent hover:shadow-xl hover:shadow-accent/5 group h-fit mb-6 break-inside-avoid-column">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{date}</span>
-          {thematicLabel && (
-            <span className="text-[9px] font-black bg-indigo-500/10 text-indigo-500 px-2 py-0.5 rounded-full uppercase tracking-tighter border border-indigo-500/20">
+          {thematicLabel && thematicLabel !== "null" && (
+            <span className="text-[9px] font-black bg-accent/5 text-accent/70 px-2.5 py-1 rounded-lg uppercase tracking-[0.2em] border border-accent/10 backdrop-blur-sm">
               {thematicLabel}
             </span>
           )}
@@ -99,15 +102,25 @@ export function ArticleCard({
       )}
 
       <div className="flex items-center justify-between border-t border-muted pt-4">
-        <a 
-          href={url} 
-          target="_blank" 
-          rel="noopener noreferrer"
-          className="text-[10px] font-bold text-muted-foreground hover:text-accent flex items-center gap-1.5 uppercase tracking-wide transition-colors"
-        >
-          <ExternalLink size={12} />
-          Full article
-        </a>
+        {isSynthesis ? (
+          <button 
+            onClick={() => onViewSynthesis?.(url)}
+            className="text-[10px] font-bold text-accent hover:text-accent/80 flex items-center gap-1.5 uppercase tracking-wide transition-colors"
+          >
+            <BookOpen size={12} />
+            Read Synthesis
+          </button>
+        ) : (
+          <a 
+            href={url} 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="text-[10px] font-bold text-muted-foreground hover:text-accent flex items-center gap-1.5 uppercase tracking-wide transition-colors"
+          >
+            <ExternalLink size={12} />
+            Full article
+          </a>
+        )}
         <button 
           onClick={onAddNote}
           className="bg-accent/10 text-accent px-4 py-1.5 rounded-full text-[10px] font-bold hover:bg-accent hover:text-white transition-all active:scale-95"

@@ -92,10 +92,7 @@ class GraphResponse(BaseModel):
 
 # --- Insights ---
 class InsightsResponse(BaseModel):
-    trending_topics: List[Dict[str, Any]]
-    central_concepts: List[str]
-    suggested_connections: List[Dict[str, Any]]
-    generated_at: str
+    insights: Dict[str, Any]
 
 # --- Stats ---
 class StatsResponse(BaseModel):
