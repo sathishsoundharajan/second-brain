@@ -12,8 +12,15 @@ async def get_graph(
     limit: int = Query(300, ge=10, le=1000),
     tag: Optional[str] = None,
     platform: Optional[str] = None,
+    include_articles: bool = Query(False)
 ):
-    return build_graph_json(min_weight=min_weight, limit_nodes=limit, tag=tag, platform=platform)
+    return build_graph_json(
+        min_weight=min_weight, 
+        limit_nodes=limit, 
+        tag=tag, 
+        platform=platform,
+        include_articles=include_articles
+    )
 
 @router.get("/entity/{entity_id}/articles")
 async def get_entity_articles(entity_id: int, limit: int = Query(20)):

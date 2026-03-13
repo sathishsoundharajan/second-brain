@@ -63,13 +63,14 @@ def update_cooccurrence(article_id: int):
 #  Graph export for D3
 # ─────────────────────────────────────────────────────────────
 
-def build_graph_json(min_weight: int = 1, limit_nodes: int = 300, tag: Optional[str] = None, platform: Optional[str] = None) -> dict:
+def build_graph_json(min_weight: int = 1, limit_nodes: int = 300, tag: Optional[str] = None, platform: Optional[str] = None, include_articles: bool = False) -> dict:
     """
     Build D3-compatible graph JSON from the database.
     Filters to top nodes, optionally scoped by tag or platform.
+    If include_articles=True, it also returns article nodes linked to their entities.
     """
     with get_db() as conn:
-        # Base query for entities
+        # 1. Fetch Entities
         query = """
             SELECT DISTINCT e.id, e.name, e.type, e.count 
             FROM entities e
@@ -93,42 +94,82 @@ def build_graph_json(min_weight: int = 1, limit_nodes: int = 300, tag: Optional[
         query += " ORDER BY e.count DESC LIMIT ?"
         params.append(limit_nodes)
         
-        nodes_rows = conn.execute(query, params).fetchall()
-
-        if not nodes_rows:
+        entities_rows = conn.execute(query, params).fetchall()
+        if not entities_rows and not include_articles:
             return {"nodes": [], "links": []}
 
-        node_ids = {row["id"] for row in nodes_rows}
+        entity_ids = {row["id"] for row in entities_rows} if entities_rows else set()
 
-        # Edges between those nodes above min_weight
-        edges_rows = conn.execute(
-            """SELECT entity_a, entity_b, weight FROM entity_cooccurrence
-               WHERE weight >= ? AND entity_a IN ({ids}) AND entity_b IN ({ids})
-               ORDER BY weight DESC""".format(ids=",".join("?" * len(node_ids))),
-            [min_weight] + list(node_ids) + list(node_ids)
-        ).fetchall()
+        # 2. Fetch Entity-Entity links
+        links = []
+        if entity_ids:
+            edges_rows = conn.execute(
+                """SELECT entity_a, entity_b, weight FROM entity_cooccurrence
+                WHERE weight >= ? AND entity_a IN ({ids}) AND entity_b IN ({ids})
+                ORDER BY weight DESC""".format(ids=",".join("?" * len(entity_ids))),
+                [min_weight] + list(entity_ids) + list(entity_ids)
+            ).fetchall()
+            
+            for row in edges_rows:
+                links.append({
+                    "source": f"e_{row['entity_a']}",
+                    "target": f"e_{row['entity_b']}",
+                    "weight": row["weight"],
+                    "value": row["weight"],
+                    "type": "entity_link"
+                })
 
-    # Assign group by type
-    TYPE_GROUP = {"concept": 1, "tool": 2, "person": 3, "company": 4, "topic": 5}
-    nodes = [
-        {
-            "id": row["id"],
-            "name": row["name"],
-            "type": row["type"],
-            "count": row["count"],
-            "group": TYPE_GROUP.get(row["type"], 1),
-        }
-        for row in nodes_rows
-    ]
-    links = [
-        {
-            "source": row["entity_a"],
-            "target": row["entity_b"],
-            "weight": row["weight"],
-            "value": row["weight"],  # D3 uses 'value' for link strength
-        }
-        for row in edges_rows
-    ]
+        # 3. Fetch Articles (if requested)
+        article_nodes = []
+        article_links = []
+        if include_articles:
+            # Fetch recent articles or articles matching criteria
+            a_query = "SELECT id, title, cluster_id, thematic_label FROM articles"
+            a_params = []
+            if tag or platform:
+                # Reuse logic if needed, but for now just fetch recent ones for the graph
+                pass
+            a_query += " ORDER BY created_at DESC LIMIT 50"
+            
+            a_rows = conn.execute(a_query, a_params).fetchall()
+            for r in a_rows:
+                article_nodes.append({
+                    "id": f"a_{r['id']}",
+                    "name": r["title"] or "Untitled",
+                    "type": "article",
+                    "cluster_id": r["cluster_id"],
+                    "thematic_label": r["thematic_label"],
+                    "count": 5 # fixed size for articles
+                })
+                
+                # Link article to its entities (top 5 entities only to avoid clutter)
+                ae_rows = conn.execute(
+                    "SELECT entity_id FROM article_entities WHERE article_id = ? LIMIT 5",
+                    (r["id"],)
+                ).fetchall()
+                for ae in ae_rows:
+                    if ae["entity_id"] in entity_ids:
+                        article_links.append({
+                            "source": f"a_{r['id']}",
+                            "target": f"e_{ae['entity_id']}",
+                            "weight": 2,
+                            "value": 2,
+                            "type": "article_entity_link"
+                        })
+
+        # 4. Format Nodes
+        nodes = []
+        for r in entities_rows:
+            nodes.append({
+                "id": f"e_{r['id']}",
+                "name": r["name"],
+                "type": r["type"],
+                "count": r["count"],
+                "group": 1
+            })
+        nodes.extend(article_nodes)
+        links.extend(article_links)
+
     return {"nodes": nodes, "links": links}
 
 

@@ -12,6 +12,8 @@ interface ArticleCardProps {
   notes?: string;
   isRead?: boolean;
   isStarred?: boolean;
+  thumbnail?: string;
+  thematicLabel?: string;
   onAddNote?: () => void;
   onToggleRead?: () => void;
   onToggleStar?: () => void;
@@ -20,12 +22,19 @@ interface ArticleCardProps {
 
 export function ArticleCard({ 
   title, summary, url, tags, date, source, platform, notes, 
-  isRead, isStarred, onAddNote, onToggleRead, onToggleStar, onDelete 
+  isRead, isStarred, thematicLabel, onAddNote, onToggleRead, onToggleStar, onDelete 
 }: ArticleCardProps) {
   return (
     <div className="bg-card border border-muted rounded-2xl p-6 transition-all hover:border-accent hover:shadow-xl hover:shadow-accent/5 group h-fit mb-6 break-inside-avoid-column">
       <div className="flex items-center justify-between mb-4">
-        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{date}</span>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{date}</span>
+          {thematicLabel && (
+            <span className="text-[9px] font-black bg-indigo-500/10 text-indigo-500 px-2 py-0.5 rounded-full uppercase tracking-tighter border border-indigo-500/20">
+              {thematicLabel}
+            </span>
+          )}
+        </div>
         <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
           <button 
             onClick={(e) => { e.preventDefault(); onToggleStar?.(); }}

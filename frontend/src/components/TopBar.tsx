@@ -1,13 +1,15 @@
-import { Plus, Bell, Search, User, Sun, Moon } from "lucide-react";
+import { Plus, Bell, Search, User, Zap, Brain } from "lucide-react";
 import { useEffect, useState } from "react";
 
 interface TopBarProps {
   onSearch: (query: string) => void;
   onAddClick: () => void;
   searchQuery: string;
+  searchType: 'keyword' | 'semantic';
+  onSearchTypeChange: (type: 'keyword' | 'semantic') => void;
 }
 
-export function TopBar({ onSearch, onAddClick, searchQuery }: TopBarProps) {
+export function TopBar({ onSearch, onAddClick, searchQuery, searchType, onSearchTypeChange }: TopBarProps) {
   const [currentTheme, setCurrentTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
@@ -38,6 +40,19 @@ export function TopBar({ onSearch, onAddClick, searchQuery }: TopBarProps) {
             value={searchQuery}
             onChange={(e) => onSearch(e.target.value)}
           />
+          <div className="absolute right-12 top-1/2 -translate-y-1/2 flex items-center gap-1 border-l border-border pl-3">
+            <button 
+              onClick={() => onSearchTypeChange(searchType === 'keyword' ? 'semantic' : 'keyword')}
+              className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-bold transition-all ${
+                searchType === 'semantic' 
+                  ? 'bg-accent/10 text-accent' 
+                  : 'text-muted-foreground hover:bg-muted'
+              }`}
+            >
+              {searchType === 'semantic' ? <Zap size={12} className="fill-current" /> : <Search size={12} />}
+              {searchType === 'semantic' ? 'SEMANTIC' : 'KEYWORD'}
+            </button>
+          </div>
           <div className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] bg-muted px-1.5 py-0.5 rounded text-muted-foreground font-mono">
             ⌘ K
           </div>

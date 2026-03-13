@@ -38,6 +38,13 @@ export default function RootLayout({
 
   return (
     <html lang="en" data-theme={theme}>
+      <head>
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#0f172a" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <link rel="apple-touch-icon" href="/icon-192.png" />
+      </head>
       <body className={`${jetbrainsMono.variable} ${outfit.variable} antialiased font-sans bg-background text-foreground transition-colors duration-300`}>
         {/* Pass toggleTheme via a custom event or context if needed, but for now we'll use a window event for simplicity across components */}
         <div onClick={(e) => {

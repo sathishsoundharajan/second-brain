@@ -280,7 +280,7 @@ async def run_once():
         if entities:
             _store_entities_for_graph(article_id, entities)
 
-        complete_queue_item(queue_id, next_stage="graph", article_id=article_id)
+        complete_queue_item(queue_id, next_stage="embed", article_id=article_id)
 
         db_log("INFO", "agent.understanding", f"Understood article #{article_id}", {
             "ai_status": result.get("ai_status"),

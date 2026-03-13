@@ -12,10 +12,27 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from config import settings
-from database import init_db
-from scheduler import scheduler, setup_scheduler
-from routers import articles, feeds, graph, system
+# Ensure backend and root are in sys.path
+_path = Path(__file__).parent
+if str(_path) not in sys.path:
+    sys.path.append(str(_path))
+if str(_path.parent) not in sys.path:
+    sys.path.append(str(_path.parent))
+
+try:
+    from backend import config, database, scheduler, routers
+    from backend.routers import articles, feeds, graph, system, chat, share
+    settings = config.settings
+    init_db = database.init_db
+    setup_scheduler = scheduler.setup_scheduler
+    scheduler = scheduler.scheduler
+except ImportError:
+    import config, database, scheduler, routers
+    from routers import articles, feeds, graph, system, chat, share
+    settings = config.settings
+    init_db = database.init_db
+    setup_scheduler = scheduler.setup_scheduler
+    scheduler = scheduler.scheduler
 
 # --- Logging ---
 log_dir = Path(settings.DATABASE_PATH).parent
@@ -124,6 +141,8 @@ app.include_router(articles.router)
 app.include_router(feeds.router)
 app.include_router(graph.router)
 app.include_router(system.router)
+app.include_router(chat.router)
+app.include_router(share.router)
 
 if __name__ == "__main__":
     import uvicorn

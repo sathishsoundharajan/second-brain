@@ -153,6 +153,27 @@ async def tool_run_ollama_understanding(article_id: int) -> dict:
         return {"success": False, "error": str(e)}
 
 
+async def tool_run_ollama_embedding(article_id: int) -> dict:
+    """
+    Generate vector embeddings for the article text using Ollama.
+    This enables semantic search and RAG capabilities.
+    """
+    from agents.embedding_agent import embed_article
+    from database import get_article
+    article = get_article(article_id)
+    if not article:
+        return {"error": "Article not found"}
+    try:
+        vector = await embed_article(article)
+        return {
+            "success": True,
+            "embedded": bool(vector),
+            "model": settings.OLLAMA_EMBED_MODEL,
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
 async def tool_save_extracted_fields(article_id: int, fields: dict) -> dict:
     """
     Persist extracted or enriched fields to the article DB record.
@@ -201,7 +222,7 @@ async def tool_advance_pipeline(queue_id: int, article_id: int,
     """
     Mark current queue item as done. If next_stage provided,
     enqueue article for the next processing stage.
-    Stages: 'extract' → 'understand' → 'graph' → (done)
+    Stages: 'extract' → 'understand' → 'embed' → 'graph' → (done)
     """
     from database import complete_queue_item
     try:
@@ -303,7 +324,7 @@ Each run, enrich ONE article from the understanding queue:
    a. Call tool_save_extracted_fields(article_id, fields=result['fields'])
    b. If result['entities'] is non-empty:
       Call tool_save_entities_to_graph(article_id, entities=result['entities'])
-5. Call tool_advance_pipeline(queue_id, article_id, next_stage='graph')
+5. Call tool_advance_pipeline(queue_id, article_id, next_stage='embed')
 6. If article source is 'telegram':
    Call tool_notify_telegram(article_id) to send summary back to user.
 7. If LLM failed (success=False): still advance pipeline, set ai_status='failed'.
@@ -318,6 +339,32 @@ One item per run. Never skip the pipeline advance step.
             FunctionTool(tool_advance_pipeline),
             FunctionTool(tool_fail_item),
             FunctionTool(tool_notify_telegram),
+        ],
+    )
+
+
+def build_embedding_agent() -> "Agent":
+    return Agent(
+        name="EmbeddingAgent",
+        model=get_local_model(),
+        description="Generates vector embeddings for articles to enable semantic search.",
+        instruction="""
+You are the Embedding Agent in Second Brain.
+
+Each run, vectorize ONE article:
+
+1. Call tool_fetch_queue_item(stage='embed')
+2. If empty=True → stop.
+3. Call tool_run_ollama_embedding(article_id=<id>)
+4. Call tool_advance_pipeline(queue_id, article_id, next_stage='graph')
+
+One item per run. Important for semantic brain capabilities.
+""",
+        tools=[
+            FunctionTool(tool_fetch_queue_item),
+            FunctionTool(tool_run_ollama_embedding),
+            FunctionTool(tool_advance_pipeline),
+            FunctionTool(tool_fail_item),
         ],
     )
 
@@ -359,6 +406,7 @@ def build_orchestrator() -> "SequentialAgent":
         sub_agents=[
             build_intake_agent(),
             build_understanding_agent(),
+            build_embedding_agent(),
             build_graph_agent(),
         ],
     )
@@ -440,9 +488,11 @@ class ADKPipelineRunner:
         """
         from agents.intake_agent import run_once as intake_once
         from agents.understanding_agent import run_once as understanding_once
+        from agents.embedding_agent import run_once as embedding_once
         from agents.graph_agent import run_once as graph_once
         await intake_once()
         await understanding_once()
+        await embedding_once()
         await graph_once()
 
 

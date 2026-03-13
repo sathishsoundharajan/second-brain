@@ -7,7 +7,10 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, List, Any, Dict
-from config import settings
+try:
+    from backend.config import settings
+except ImportError:
+    from config import settings
 # Lazy import to avoid circular dependency if any
 # from schemas import ArticleCreate, ArticleUpdate
 
@@ -70,6 +73,10 @@ CREATE TABLE IF NOT EXISTS articles (
     ai_status        TEXT    DEFAULT 'pending',
     -- 'pending' | 'done' | 'failed' | 'skipped'
 
+    -- Cluster / Thematic grouping
+    cluster_id       INTEGER,
+    thematic_label   TEXT,
+
     -- Telegram origin
     telegram_chat_id TEXT,
 
@@ -80,6 +87,16 @@ CREATE TABLE IF NOT EXISTS articles (
     created_at       DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at       DATETIME DEFAULT CURRENT_TIMESTAMP,
     processed_at     DATETIME
+);
+
+-- ── Public Sharing table ──────────────────────────────────────
+CREATE TABLE IF NOT EXISTS shares (
+    token            TEXT    PRIMARY KEY,
+    article_id       INTEGER,
+    cluster_id       INTEGER,
+    created_at       DATETIME DEFAULT CURRENT_TIMESTAMP,
+    expires_at       DATETIME,
+    FOREIGN KEY(article_id) REFERENCES articles(id)
 );
 
 -- ── Full-text search (FTS5) ───────────────────────────────────
@@ -196,6 +213,14 @@ CREATE TABLE IF NOT EXISTS logs (
     detail     TEXT,               -- JSON blob for extra context
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+-- ── Vector Embeddings ─────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS embeddings (
+    article_id INTEGER PRIMARY KEY REFERENCES articles(id) ON DELETE CASCADE,
+    vector     BLOB NOT NULL,      -- Stored as binary/json
+    model      TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 
@@ -268,6 +293,29 @@ def init_db():
     """Create all tables. Safe to call on every startup."""
     with get_db() as conn:
         conn.executescript(SCHEMA_SQL)
+        
+        # Migration: Add cluster_id and thematic_label if they don't exist
+        try:
+            conn.execute("ALTER TABLE articles ADD COLUMN cluster_id INTEGER")
+        except sqlite3.OperationalError:
+            pass # Already exists
+            
+        try:
+            conn.execute("ALTER TABLE articles ADD COLUMN thematic_label TEXT")
+        except sqlite3.OperationalError:
+            pass # Already exists
+
+        # Migration: Create shares table if it doesn't exist
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS shares (
+                token            TEXT    PRIMARY KEY,
+                article_id       INTEGER,
+                cluster_id       INTEGER,
+                created_at       DATETIME DEFAULT CURRENT_TIMESTAMP,
+                expires_at       DATETIME,
+                FOREIGN KEY(article_id) REFERENCES articles(id)
+            )
+        """)
     
     logger.info("Database initialised at %s", settings.DATABASE_PATH)
 
@@ -556,3 +604,46 @@ def get_related_articles(article_id: int, limit: int = 5) -> List[dict]:
             entity_ids + [article_id, limit]
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+# ─────────────────────────────────────────────────────────────
+#  Embedding / Semantic Helpers
+# ─────────────────────────────────────────────────────────────
+
+def save_embedding(article_id: int, vector: List[float], model: str):
+    """Store vector embedding for an article."""
+    import array
+    # Store as float array blob for performance
+    vector_blob = array.array('d', vector).tobytes()
+    with get_db() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO embeddings (article_id, vector, model) VALUES (?, ?, ?)",
+            (article_id, vector_blob, model)
+        )
+        # Mark AI status as fully done once embedded
+        conn.execute("UPDATE articles SET ai_status='done' WHERE id=?", (article_id,))
+
+def get_all_embeddings(model: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Retrieve all embeddings for semantic search calculation."""
+    import array
+    sql = "SELECT article_id, vector FROM embeddings"
+    params = []
+    if model:
+        sql += " WHERE model = ?"
+        params.append(model)
+        
+    with get_db() as conn:
+        rows = conn.execute(sql, params).fetchall()
+        results = []
+        for r in rows:
+            vec = list(array.array('d', r['vector']))
+            results.append({"article_id": r['article_id'], "vector": vec})
+        return results
+
+def get_embedding(article_id: int) -> Optional[List[float]]:
+    import array
+    with get_db() as conn:
+        row = conn.execute("SELECT vector FROM embeddings WHERE article_id=?", (article_id,)).fetchone()
+        if row:
+            return list(array.array('d', row['vector']))
+    return None

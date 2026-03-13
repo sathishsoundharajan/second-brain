@@ -69,12 +69,22 @@ def setup_scheduler():
 
     # ── Nightly graph analysis (NetworkX) ────────────────────
     from agents.graph_agent import run_nightly_analysis
+    from agents.synthesis_agent import run_synthesis
 
     scheduler.add_job(
         run_nightly_analysis,
         trigger=CronTrigger(hour=2, minute=0),
         id="graph_analysis",
         name="Nightly NetworkX graph analysis",
+        max_instances=1,
+        coalesce=True,
+    )
+
+    scheduler.add_job(
+        run_synthesis,
+        trigger=CronTrigger(hour=3, minute=0),
+        id="knowledge_synthesis",
+        name="Nightly knowledge synthesis (clusters)",
         max_instances=1,
         coalesce=True,
     )

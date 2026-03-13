@@ -10,7 +10,8 @@ import { InsightsDashboard } from "@/components/InsightsDashboard";
 import { AddThoughtModal } from "@/components/AddThoughtModal";
 import { ArticleNoteModal } from "@/components/ArticleNoteModal";
 import { SettingsView } from "@/components/SettingsView";
-import { fetchArticles, updateArticle, deleteArticle, fetchFeeds, deleteFeed } from "@/lib/api";
+import { ChatInterface } from "@/components/ChatInterface";
+import { fetchArticles, updateArticle, deleteArticle, fetchFeeds, deleteFeed, fetchSemanticSearch } from "@/lib/api";
 import { useArticles } from "@/hooks/useArticles";
 import { useFeeds } from "@/hooks/useFeeds";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
@@ -29,6 +30,10 @@ export default function Home() {
     articles, loading, loadingMore, allTags, fetchParams, setFetchParams, hasMore, loadMore,
     toggleRead, toggleStar, deleteArticle: apiDeleteArticle, refresh 
   } = useArticles({ is_read: 0, search: "" });
+
+  const [searchType, setSearchType] = useState<'keyword' | 'semantic'>('keyword');
+  const [semanticResults, setSemanticResults] = useState<any[] | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeView, setActiveView] = useState("inbox");
@@ -86,6 +91,40 @@ export default function Home() {
     }
   };
 
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    if (searchType === 'keyword') {
+      refresh({ search: query });
+      setSemanticResults(null);
+    } else if (query.trim()) {
+      performSemanticSearch(query);
+    } else {
+      setSemanticResults(null);
+      refresh({ search: "" });
+    }
+  };
+
+  const performSemanticSearch = async (query: string) => {
+    try {
+      setSearchLoading(true);
+      const results = await fetchSemanticSearch(query);
+      setSemanticResults(results);
+    } catch (e: any) {
+      showToast(e.message);
+    } finally {
+      setSearchLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (searchType === 'semantic' && searchQuery.trim()) {
+      performSemanticSearch(searchQuery);
+    } else if (searchType === 'keyword') {
+      setSemanticResults(null);
+      refresh({ search: searchQuery });
+    }
+  }, [searchType]);
+
   useEffect(() => {
     const checkHealth = async () => {
       try {
@@ -102,10 +141,12 @@ export default function Home() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setFetchParams((prev: any) => ({ ...prev, search: searchQuery }));
+      if (searchType === 'keyword') {
+        setFetchParams((prev: any) => ({ ...prev, search: searchQuery }));
+      }
     }, 400);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, searchType]);
 
   const handleSidebarNavigate = (id: string) => {
     setActiveView(id);
@@ -156,8 +197,10 @@ export default function Home() {
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar 
           searchQuery={searchQuery} 
-          onSearch={setSearchQuery} 
-          onAddClick={() => setIsAddModalOpen(true)} 
+          onSearch={handleSearch} 
+          onAddClick={() => setIsAddModalOpen(true)}
+          searchType={searchType}
+          onSearchTypeChange={setSearchType}
         />
         
         <main className="flex-1 overflow-y-auto h-[calc(100vh-80px)] scrollbar-hide">
@@ -193,9 +236,7 @@ export default function Home() {
                         ? "Unread thought streams waiting for neural integration." 
                         : activeView === "collects"
                         ? "Specialized knowledge repositories curated by platform."
-                        : activeView === "tags"
-                        ? "Thematic clusters mapping your collective consciousness."
-                        : "High-level topological analysis of your evolving research."}
+                        : "Thematic clusters mapping your collective consciousness."}
                     </p>
                   </div>
 
@@ -288,9 +329,9 @@ export default function Home() {
                         {loading ? "Decrypting Signals..." : "Signal Feed"}
                       </h3>
                       <div className="flex-1 h-[1px] bg-gray-200/50" />
-                      {articles.length > 0 && (
+                      {(semanticResults || articles).length > 0 && (
                         <span className="text-[10px] font-black text-accent bg-accent/5 px-3 py-1 rounded-lg">
-                          {articles.length} OBJECTS FOUND
+                          {(semanticResults || articles).length} OBJECTS FOUND
                         </span>
                       )}
                     </div>
@@ -326,27 +367,27 @@ export default function Home() {
                           </div>
                         )}
 
-                        {articles.length > 0 ? (
-                          <div className="columns-1 md:columns-2 lg:columns-3 gap-10 space-y-10 pb-40">
-                            {articles.map((article: any, index) => (
-                              <div key={article.id} className="animate-in fade-in slide-in-from-bottom-10 duration-700" style={{ animationDelay: `${index * 50}ms` }}>
-                                <ArticleCard 
-                                  title={article.title || (article.platform ? `${article.platform.charAt(0).toUpperCase() + article.platform.slice(1)} Post` : "New Entry")}
-                                  summary={article.summary || article.clean_text?.substring(0, 160) || "Processing neural weight..."}
-                                  url={article.url}
-                                  tags={JSON.parse(article.tags || "[]")}
-                                  date={new Date(article.created_at).toLocaleDateString("en-GB", { day: 'numeric', month: 'short', year: 'numeric' })}
-                                  source={article.source}
-                                  platform={article.platform}
-                                  notes={article.notes}
-                                  isRead={!!article.is_read}
-                                  isStarred={!!article.is_starred}
-                                  onAddNote={() => setSelectedArticleForNote(article)}
-                                  onToggleRead={() => handleToggleRead(article)}
-                                  onToggleStar={() => handleToggleStar(article)}
-                                  onDelete={() => handleDelete(article.id)}
-                                />
-                              </div>
+                        {(semanticResults || articles).length > 0 ? (
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 p-8">
+                            {(semanticResults || articles).map((article: any, index: number) => (
+                              <ArticleCard 
+                                key={article.id} 
+                                title={article.title || "Untitled"}
+                                summary={article.summary || article.clean_text?.substring(0, 160) || "Processing neural weight..."}
+                                url={article.url}
+                                tags={JSON.parse(article.tags || "[]")}
+                                date={new Date(article.created_at).toLocaleDateString()}
+                                thumbnail={article.thumbnail_url}
+                                source={article.source}
+                                platform={article.platform}
+                                isRead={!!article.is_read}
+                                isStarred={!!article.is_starred}
+                                thematicLabel={article.thematic_label}
+                                onAddNote={() => setSelectedArticleForNote(article)}
+                                onToggleRead={() => handleToggleRead(article)}
+                                onToggleStar={() => handleToggleStar(article)}
+                                onDelete={() => handleDelete(article.id)}
+                              />
                             ))}
                           </div>
                         ) : (
@@ -415,6 +456,8 @@ export default function Home() {
       onClose={() => setSelectedArticleForNote(null)}
       onSuccess={() => refresh()}
     />
+
+    <ChatInterface />
 
     {/* Error Toast */}
     {errorToast && (

@@ -98,11 +98,16 @@ async def save_article(
         "source": body.source,
         "platform": platform,
         "content_type": content_type,
-        "extraction_status": "pending",
+        "extraction_status": "done" if body.clean_text else "pending",
         "ai_status": "pending",
         "notes": body.notes,
         "tags": body.tags,
+        "raw_html": body.raw_html,
+        "clean_text": body.clean_text,
+        "thumbnail_url": body.thumbnail_url,
     }
+    if body.selection:
+        data["notes"] = (data["notes"] or "") + f"\n\nSelection:\n{body.selection}"
     if video_id:
         data["youtube_video_id"] = video_id
 

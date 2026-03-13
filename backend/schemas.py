@@ -12,9 +12,13 @@ class ArticleCreate(BaseModel):
     url: str
     title: Optional[str] = None
     highlight: Optional[str] = None
+    selection: Optional[str] = None
     source: str = "manual"
     notes: Optional[str] = None
     tags: Optional[str] = "[]"
+    raw_html: Optional[str] = None
+    clean_text: Optional[str] = None
+    thumbnail_url: Optional[str] = None
 
 class ArticleUpdate(BaseModel):
     title: Optional[str] = None
@@ -70,12 +74,17 @@ class GraphNode(BaseModel):
     id: str
     name: str
     type: str
-    val: int
+    count: Optional[int] = 1
+    cluster_id: Optional[int] = None
+    thematic_label: Optional[str] = None
+    group: Optional[int] = 1
 
 class GraphLink(BaseModel):
     source: str
     target: str
     weight: int
+    value: Optional[int] = None
+    type: Optional[str] = None
 
 class GraphResponse(BaseModel):
     nodes: List[GraphNode]

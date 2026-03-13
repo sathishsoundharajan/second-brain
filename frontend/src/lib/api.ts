@@ -78,15 +78,22 @@ export async function deleteFeed(feedId: number) {
   return response.json();
 }
 
-export async function fetchGraphData(params: { tag?: string; platform?: string } = {}) {
-  const query = new URLSearchParams();
-  if (params.tag) query.append("tag", params.tag);
-  if (params.platform) query.append("platform", params.platform);
+interface GraphParams {
+  tag?: string;
+  platform?: string;
+  minWeight?: number;
+  includeArticles?: boolean;
+}
 
-  const response = await fetch(`${API_BASE_URL}/api/graph?${query.toString()}`, {
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("Failed to fetch graph data");
+export async function fetchGraphData(params: GraphParams = {}): Promise<any> {
+  const searchParams = new URLSearchParams();
+  if (params.tag) searchParams.append("tag", params.tag);
+  if (params.platform) searchParams.append("platform", params.platform);
+  if (params.minWeight) searchParams.append("min_weight", params.minWeight.toString());
+  if (params.includeArticles) searchParams.append("include_articles", "true");
+
+  const response = await fetch(`${API_BASE_URL}/api/graph?${searchParams.toString()}`);
+  if (!response.ok) throw new Error("Graph fetch failed");
   return response.json();
 }
 
@@ -110,4 +117,49 @@ export async function fetchStats() {
   });
   if (!response.ok) throw new Error("Failed to fetch stats");
   return response.json();
+}
+
+export async function sendChatMessage(message: string) {
+  const response = await fetch(`${API_BASE_URL}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message }),
+  });
+  if (!response.ok) throw new Error("Failed to get response from Brain");
+  return response.json();
+}
+
+export async function fetchSemanticSearch(q: string, limit: number = 5) {
+  const response = await fetch(`${API_BASE_URL}/api/chat/semantic-search?q=${encodeURIComponent(q)}&limit=${limit}`);
+  if (!response.ok) throw new Error("Semantic search failed");
+  return response.json();
+}
+
+export async function shareArticle(id: number, expiryDays: number = 7) {
+  const resp = await fetch(`${API_BASE_URL}/api/share`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ article_id: id, expiry_days: expiryDays }),
+  });
+  if (!resp.ok) throw new Error("Failed to share article");
+  return resp.json();
+}
+
+export async function shareCluster(id: number, expiryDays: number = 7) {
+  const resp = await fetch(`${API_BASE_URL}/api/share`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cluster_id: id, expiry_days: expiryDays }),
+  });
+  if (!resp.ok) throw new Error("Failed to share cluster");
+  return resp.json();
+}
+
+export async function fetchSharedContent(token: string) {
+  const resp = await fetch(`${API_BASE_URL}/api/share/view/${token}`);
+  if (!resp.ok) {
+    if (resp.status === 410) throw new Error("Link expired");
+    throw new Error("Shared content not found");
+  }
+  return resp.json();
 }
