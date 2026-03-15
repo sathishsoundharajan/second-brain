@@ -1,13 +1,14 @@
 from abc import ABC, abstractmethod
-from typing import Optional, Dict, Any
+from typing import Any
+
 
 class BaseExtractor(ABC):
     """
     Abstract base class for all content extractors.
     """
-    
+
     @abstractmethod
-    async def extract(self, url: str, **kwargs) -> Dict[str, Any]:
+    async def extract(self, url: str, **kwargs) -> dict[str, Any]:
         """
         Extract content from the given URL.
         Returns a dictionary with:

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import * as d3 from "d3";
 import { fetchGraphData, shareCluster } from "@/lib/api";
 
@@ -71,6 +71,21 @@ export function KnowledgeGraph({
     loadData();
   }, [tag, platform]);
 
+  // ─────────────────────────────────────────────────────────────
+  //  Legend and Clusters
+  // ─────────────────────────────────────────────────────────────
+  
+  const clusters = useMemo(() => {
+    if (!data) return [];
+    return Array.from(new Set(data.nodes.map(n => n.cluster_id).filter(id => id !== undefined && id !== null)))
+      .map(id => {
+        const node = data.nodes.find(n => n.cluster_id === id);
+        return { id: id as number, label: node?.thematic_label || `Cluster ${id}` };
+      })
+      .filter(c => c.label && c.label.toLowerCase() !== "null" && !c.label.startsWith("Cluster"))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [data]);
+
   useEffect(() => {
     if (!svgRef.current || !data) return;
 
@@ -83,7 +98,7 @@ export function KnowledgeGraph({
     svg.selectAll("*").remove();
 
     const simulation = d3.forceSimulation<GraphNode>(data.nodes)
-      .force("link", d3.forceLink<GraphNode, GraphLink>(data.links).id((d) => d.id).distance((d: any) => d.type === 'article_entity_link' ? 50 : 100))
+      .force("link", d3.forceLink<GraphNode, GraphLink>(data.links).id((d) => d.id).distance((d) => d.type === 'article_entity_link' ? 50 : 100))
       .force("charge", d3.forceManyBody().strength(-300))
       .force("center", d3.forceCenter(width / 2, height / 2))
       .force("collision", d3.forceCollide<GraphNode>().radius((d) => Math.sqrt(d.count) * 4 + 15));
@@ -95,9 +110,9 @@ export function KnowledgeGraph({
       .data(data.links)
       .join("line")
       .attr("stroke", "#94a3b8")
-      .attr("stroke-opacity", (d: any) => d.type === 'article_entity_link' ? 0.2 : 0.4)
+      .attr("stroke-opacity", (d) => d.type === 'article_entity_link' ? 0.2 : 0.4)
       .attr("stroke-width", (d) => Math.sqrt(d.weight) + 0.5)
-      .attr("stroke-dasharray", (d: any) => d.type === 'article_entity_link' ? "4 4" : "none");
+      .attr("stroke-dasharray", (d) => d.type === 'article_entity_link' ? "4 4" : "none");
 
     const node = g.append("g")
       .selectAll("g")
@@ -142,19 +157,19 @@ export function KnowledgeGraph({
 
     simulation.on("tick", () => {
       link
-        .attr("x1", (d: any) => d.source.x)
-        .attr("y1", (d: any) => d.source.y)
-        .attr("x2", (d: any) => d.target.x)
-        .attr("y2", (d: any) => d.target.y);
+        .attr("x1", (d) => (d.source as GraphNode).x ?? 0)
+        .attr("y1", (d) => (d.source as GraphNode).y ?? 0)
+        .attr("x2", (d) => (d.target as GraphNode).x ?? 0)
+        .attr("y2", (d) => (d.target as GraphNode).y ?? 0);
 
-      node.attr("transform", (d: any) => `translate(${d.x},${d.y})`);
+      node.attr("transform", (d) => `translate(${d.x},${d.y})`);
 
       // Update cluster label positions
       clusterLabels.attr("transform", d => {
         const clusterNodes = data.nodes.filter(n => n.cluster_id === d.id);
         if (clusterNodes.length === 0) return "translate(0,0)";
-        const avgX = d3.mean(clusterNodes, n => n.x);
-        const avgY = d3.mean(clusterNodes, n => n.y);
+        const avgX = d3.mean(clusterNodes, n => n.x ?? 0) ?? 0;
+        const avgY = d3.mean(clusterNodes, n => n.y ?? 0) ?? 0;
         return `translate(${avgX},${avgY})`;
       });
     });
@@ -166,40 +181,31 @@ export function KnowledgeGraph({
     svg.call(zoom);
 
     function drag(simulation: d3.Simulation<GraphNode, undefined>) {
-      function dragstarted(event: any) {
+      function dragstarted(event: d3.D3DragEvent<SVGGElement, GraphNode, GraphNode>) {
         if (!event.active) simulation.alphaTarget(0.3).restart();
         event.subject.fx = event.subject.x;
         event.subject.fy = event.subject.y;
       }
 
-      function dragged(event: any) {
+      function dragged(event: d3.D3DragEvent<SVGGElement, GraphNode, GraphNode>) {
         event.subject.fx = event.x;
         event.subject.fy = event.y;
       }
 
-      function dragended(event: any) {
+      function dragended(event: d3.D3DragEvent<SVGGElement, GraphNode, GraphNode>) {
         if (!event.active) simulation.alphaTarget(0);
         event.subject.fx = null;
         event.subject.fy = null;
       }
 
-      return d3.drag()
+      return d3.drag<SVGGElement, GraphNode>()
         .on("start", dragstarted)
         .on("drag", dragged)
         .on("end", dragended);
     }
   }, [data]);
 
-  // ─────────────────────────────────────────────────────────────
-  //  Legend and Clusters
-  // ─────────────────────────────────────────────────────────────
-  
-  const clusters = data ? Array.from(new Set(data.nodes.map(n => n.cluster_id).filter(id => id !== undefined && id !== null)))
-    .map(id => {
-      const node = data.nodes.find(n => n.cluster_id === id);
-      return { id, label: node?.thematic_label || `Cluster ${id}` };
-    })
-    .filter(c => c.label && c.label.toLowerCase() !== "null" && !c.label.startsWith("Cluster")) : [];
+  // Moved clusters useMemo to top
 
   return (
     <div className="relative w-full h-[600px] bg-[var(--background)] overflow-hidden rounded-[2.5rem] border border-[var(--border)] shadow-2xl transition-colors duration-500">

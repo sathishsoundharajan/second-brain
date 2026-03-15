@@ -7,9 +7,14 @@ Requires: YouTube Data API v3 key + OAuth2 for private playlists.
 First-run: opens browser for OAuth consent. Token auto-refreshes after.
 """
 
-import json
 import logging
+import pickle
+import re
 from pathlib import Path
+
+from google.auth.transport.requests import Request
+from google_auth_oauthlib.flow import InstalledAppFlow
+from googleapiclient.discovery import build
 
 from config import settings
 from database import article_exists, create_article, db_log
@@ -21,11 +26,6 @@ logger = logging.getLogger("collector.youtube")
 def get_youtube_service():
     """Build authenticated YouTube API service."""
     try:
-        from googleapiclient.discovery import build
-        from google_auth_oauthlib.flow import InstalledAppFlow
-        from google.auth.transport.requests import Request
-        import pickle
-
         SCOPES = ["https://www.googleapis.com/auth/youtube.readonly"]
         token_path = Path("./data/youtube_token.pickle")
         creds = None
@@ -163,7 +163,6 @@ async def collect_watch_later(service, max_results: int = 50) -> int:
 
 def _parse_duration(duration: str) -> int:
     """Convert ISO 8601 duration (PT4M13S) to seconds."""
-    import re
     match = re.match(
         r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", duration
     )
@@ -189,7 +188,7 @@ async def run_collector():
     wl     = await collect_watch_later(service)
     total  = liked + wl
 
-    db_log("INFO", "collector.youtube", f"YouTube collection complete", {
+    db_log("INFO", "collector.youtube", "YouTube collection complete", {
         "liked": liked, "watch_later": wl, "total_new": total
     })
     logger.info("YouTube collected: %d liked + %d Watch Later = %d new", liked, wl, total)

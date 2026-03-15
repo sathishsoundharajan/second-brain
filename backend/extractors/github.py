@@ -1,14 +1,16 @@
-import re
 import logging
+import re
+from typing import Any
+
 import httpx
-from typing import Dict, Any
+
 from .base import BaseExtractor
 from .utils import HEADERS
 
 logger = logging.getLogger("extractors.github")
 
 class GitHubExtractor(BaseExtractor):
-    async def extract(self, url: str, **kwargs) -> Dict[str, Any]:
+    async def extract(self, url: str, **kwargs) -> dict[str, Any]:
         """GitHub: README via raw content API."""
         match = re.match(r"https?://github\.com/([^/]+)/([^/#?]+)", url)
         if not match:

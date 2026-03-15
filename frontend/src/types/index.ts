@@ -1,7 +1,7 @@
 export interface Article {
   id: number;
   url: string;
-  title?: string;
+  title: string;
   author?: string;
   summary?: string;
   platform?: string;
@@ -13,6 +13,9 @@ export interface Article {
   created_at: string;
   updated_at: string;
   notes?: string;
+  thumbnail_url?: string;
+  thematic_label?: string;
+  clean_text?: string;
 }
 
 export interface Feed {
@@ -29,6 +32,11 @@ export interface GraphNode {
   name: string;
   type: string;
   val: number;
+  cluster_id?: string;
+  x?: number;
+  y?: number;
+  fx?: number | null;
+  fy?: number | null;
 }
 
 export interface GraphLink {

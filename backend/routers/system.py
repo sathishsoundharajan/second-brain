@@ -1,9 +1,10 @@
 import json
 from datetime import datetime
+
 from fastapi import APIRouter, Query
-from typing import Optional
-from database import get_db, get_stats, get_queue_metrics
-from schemas import StatsResponse, InsightsResponse
+
+from database import get_db, get_queue_metrics, get_stats
+from schemas import InsightsResponse, StatsResponse
 
 router = APIRouter(prefix="/api", tags=["System"])
 
@@ -11,6 +12,23 @@ router = APIRouter(prefix="/api", tags=["System"])
 async def get_queue_status():
     """Detailed breakdown of processing queue."""
     return {"queue": get_queue_metrics()}
+
+@router.get("/system/notifications")
+async def get_notification_counts():
+    """Returns counts for unread (new) and pending processing."""
+    with get_db() as conn:
+        new_unread = conn.execute(
+            "SELECT COUNT(*) FROM articles WHERE is_read=0 AND source != 'system'"
+        ).fetchone()[0]
+        
+        pending_queue = conn.execute(
+            "SELECT COUNT(*) FROM queue WHERE status='pending'"
+        ).fetchone()[0]
+        
+    return {
+        "unread_count": new_unread,
+        "pending_count": pending_queue
+    }
 
 @router.get("/stats", response_model=StatsResponse)
 async def get_system_stats():
@@ -44,17 +62,17 @@ async def get_insights():
                AND message='Nightly analysis complete'
                ORDER BY created_at DESC LIMIT 1"""
         ).fetchone()
-        
+
     if not row:
         return {"insights": {}}
-        
+
     try:
         return {"insights": json.loads(row["detail"])}
     except Exception:
         return {"insights": {}}
 
 @router.get("/logs")
-async def get_logs(limit: int = Query(50), level: Optional[str] = None):
+async def get_logs(limit: int = Query(50), level: str | None = None):
     with get_db() as conn:
         if level:
             rows = conn.execute(
@@ -69,7 +87,29 @@ async def get_logs(limit: int = Query(50), level: Optional[str] = None):
 
 @router.get("/health")
 async def health():
-    return {"status": "ok", "version": "1.0.0"}
+    return {"status": "ok", "version": "1.1.0"}
+
+@router.get("/system/config")
+async def get_config():
+    """Returns application configuration from DB merging with defaults."""
+    from database import get_settings
+    import config
+    
+    db_settings = get_settings()
+    # Merge env-based defaults with DB overrides
+    return {
+        "collect_interval_hours": db_settings.get("collect_interval_hours", config.settings.COLLECT_INTERVAL_HOURS),
+        "morning_digest_hour": db_settings.get("morning_digest_hour", config.settings.MORNING_DIGEST_HOUR),
+        "theme": db_settings.get("theme", "light")
+    }
+
+@router.patch("/system/config")
+async def update_config(data: dict):
+    """Updates one or more configuration keys."""
+    from database import update_setting
+    for k, v in data.items():
+        update_setting(k, v)
+    return {"status": "updated"}
 
 @router.get("/system/export")
 async def export_brain_data():
@@ -78,7 +118,7 @@ async def export_brain_data():
         articles = [dict(r) for r in conn.execute("SELECT * FROM articles").fetchall()]
         feeds = [dict(r) for r in conn.execute("SELECT * FROM rss_feeds").fetchall()]
         entities = [dict(r) for r in conn.execute("SELECT * FROM entities").fetchall()]
-        
+
     export_data = {
         "metadata": {
             "version": "1.0",

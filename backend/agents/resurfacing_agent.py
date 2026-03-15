@@ -11,10 +11,12 @@ Sends a personalised digest to Telegram covering:
 
 import json
 import logging
-from datetime import datetime, date
+from datetime import date
 
-from database import get_db, db_log, list_articles
+import httpx
+
 from config import settings
+from database import db_log, get_db
 
 logger = logging.getLogger("agent.resurfacing")
 
@@ -152,7 +154,7 @@ def format_digest(
 
     # Worth revisiting
     if revisit:
-        lines.append(f"\n🔁 *WORTH REVISITING*")
+        lines.append("\n🔁 *WORTH REVISITING*")
         for a in revisit:
             title = (a.get("title") or a.get("url", ""))[:55]
             title = title.replace("_", "\\_").replace("*", "\\*").replace("[", "\\[")
@@ -163,7 +165,7 @@ def format_digest(
 
     # Long tail
     if long_tail:
-        lines.append(f"\n⏳ *FORGOTTEN GEM*")
+        lines.append("\n⏳ *FORGOTTEN GEM*")
         a = long_tail[0]
         title = (a.get("title") or a.get("url", ""))[:60]
         title = title.replace("_", "\\_").replace("*", "\\*").replace("[", "\\[")
@@ -174,7 +176,7 @@ def format_digest(
 
     # Trending topics
     if trending:
-        lines.append(f"\n📈 *TRENDING THIS WEEK*")
+        lines.append("\n📈 *TRENDING THIS WEEK*")
         for t in trending[:4]:
             lines.append(f"• `{t['name']}` \\({t['week_count']} saves\\)")
 
@@ -207,7 +209,6 @@ async def send_morning_digest():
 
     # Send via Telegram bot API directly
     try:
-        import httpx
         for chat_id in settings.TELEGRAM_ALLOWED_CHAT_IDS:
             async with httpx.AsyncClient(timeout=30) as client:
                 await client.post(

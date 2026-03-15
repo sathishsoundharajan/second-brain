@@ -21,9 +21,9 @@ export function useFeeds() {
     try {
       const data = await fetchFeeds();
       setFeeds(data.feeds.filter((f: Feed) => f.is_active));
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to fetch feeds:", err);
-      setError(err.message || "Failed to load feeds");
+      setError(err instanceof Error ? err.message : "Failed to load feeds");
     } finally {
       setLoading(false);
     }
@@ -37,8 +37,8 @@ export function useFeeds() {
     try {
       await apiDeleteFeed(feedId);
       setFeeds(prev => prev.filter(f => f.id !== feedId));
-    } catch (err: any) {
-      throw new Error(err.message || "Failed to delete feed");
+    } catch (err) {
+      throw new Error(err instanceof Error ? err.message : "Failed to delete feed");
     }
   };
 

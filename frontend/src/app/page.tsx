@@ -15,6 +15,7 @@ import { fetchArticles, updateArticle, deleteArticle, fetchFeeds, deleteFeed, fe
 import { useArticles } from "@/hooks/useArticles";
 import { useFeeds } from "@/hooks/useFeeds";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { Article, Feed } from "@/types";
 import { Loader2, Search as SearchIcon, Filter, Layers, Inbox, Tags as TagsIcon, Network, ChevronDown, ChevronUp, Zap, Globe, Github, Youtube, BookOpen, Twitter, MessageSquare, X, LayoutGrid, FileText } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 
@@ -27,7 +28,7 @@ const COLLECTS = [
 ];
 
 export default function Home() {
-  const [selectedSynthesis, setSelectedSynthesis] = useState<any>(null);
+  const [selectedSynthesis, setSelectedSynthesis] = useState<Article | null>(null);
 
   const {
     articles, loading, loadingMore, allTags, fetchParams, setFetchParams, hasMore, loadMore,
@@ -35,14 +36,14 @@ export default function Home() {
   } = useArticles({ is_read: 0, search: "" });
 
   const [searchType, setSearchType] = useState<'keyword' | 'semantic'>('keyword');
-  const [semanticResults, setSemanticResults] = useState<any[] | null>(null);
+  const [semanticResults, setSemanticResults] = useState<Article[] | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeView, setActiveView] = useState("inbox");
   const [activeCollect, setActiveCollect] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [selectedArticleForNote, setSelectedArticleForNote] = useState<any | null>(null);
+  const [selectedArticleForNote, setSelectedArticleForNote] = useState<Article | null>(null);
   const [showGraph, setShowGraph] = useState(false);
   const [errorToast, setErrorToast] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
@@ -70,7 +71,7 @@ export default function Home() {
     setTimeout(() => setErrorToast(null), 5000);
   };
 
-  const handleToggleRead = async (article: any) => {
+  const handleToggleRead = async (article: Article) => {
     try {
       await toggleRead(article);
     } catch (e: any) {
@@ -78,7 +79,7 @@ export default function Home() {
     }
   };
 
-  const handleToggleStar = async (article: any) => {
+  const handleToggleStar = async (article: Article) => {
     try {
       await toggleStar(article);
     } catch (e: any) {
@@ -145,7 +146,7 @@ export default function Home() {
   useEffect(() => {
     const timer = setTimeout(() => {
       if (searchType === 'keyword') {
-        setFetchParams((prev: any) => ({ ...prev, search: searchQuery }));
+        setFetchParams((prev) => ({ ...prev, search: searchQuery }));
       }
     }, 400);
     return () => clearTimeout(timer);
@@ -190,7 +191,7 @@ export default function Home() {
   };
 
   const graphParams = useMemo(() => {
-    const params: any = {};
+    const params: { tag?: string; platform?: string } = {};
     if (searchQuery) params.tag = searchQuery;
     if (activeCollect) params.platform = activeCollect;
     return params;
@@ -388,11 +389,11 @@ export default function Home() {
 
                         {(semanticResults || articles).length > 0 ? (
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 p-8">
-                            {(semanticResults || articles).map((article: any, index: number) => (
+                            {(semanticResults || articles).map((article, index) => (
                               <ArticleCard
                                 key={article.id}
-                                title={article.title}
-                                summary={article.summary}
+                                title={article.title || "Untitled Insight"}
+                                summary={article.summary || "No summary available."}
                                 url={article.url}
                                 tags={Array.isArray(article.tags) ? article.tags : JSON.parse(article.tags || "[]")}
                                 date={new Date(article.created_at).toLocaleDateString()}
@@ -555,7 +556,7 @@ function FeedsList() {
 
   return (
     <>
-      {feeds.map((feed: any) => (
+      {feeds.map((feed) => (
         <div key={feed.id} className="bg-white border border-muted/30 p-6 rounded-3xl flex items-center justify-between group hover:border-emerald-200 transition-all shadow-sm">
           <div className="flex items-center gap-4 overflow-hidden">
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-500 shrink-0">

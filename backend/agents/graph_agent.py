@@ -11,12 +11,15 @@ Responsibilities:
 import asyncio
 import json
 import logging
-from datetime import datetime
-from typing import Optional
+
+import networkx as nx
 
 from database import (
-    pop_queue_item, complete_queue_item, fail_queue_item,
-    get_article, db_log, get_db
+    complete_queue_item,
+    db_log,
+    fail_queue_item,
+    get_db,
+    pop_queue_item,
 )
 
 logger = logging.getLogger("agent.graph")
@@ -63,7 +66,7 @@ def update_cooccurrence(article_id: int):
 #  Graph export for D3
 # ─────────────────────────────────────────────────────────────
 
-def build_graph_json(min_weight: int = 1, limit_nodes: int = 300, tag: Optional[str] = None, platform: Optional[str] = None, include_articles: bool = False) -> dict:
+def build_graph_json(min_weight: int = 1, limit_nodes: int = 300, tag: str | None = None, platform: str | None = None, include_articles: bool = False) -> dict:
     """
     Build D3-compatible graph JSON from the database.
     Filters to top nodes, optionally scoped by tag or platform.
@@ -76,7 +79,7 @@ def build_graph_json(min_weight: int = 1, limit_nodes: int = 300, tag: Optional[
             FROM entities e
         """
         params = []
-        
+
         if tag or platform:
             query += """
                 JOIN article_entities ae ON ae.entity_id = e.id
@@ -93,7 +96,7 @@ def build_graph_json(min_weight: int = 1, limit_nodes: int = 300, tag: Optional[
 
         query += " ORDER BY e.count DESC LIMIT ?"
         params.append(limit_nodes)
-        
+
         entities_rows = conn.execute(query, params).fetchall()
         if not entities_rows and not include_articles:
             return {"nodes": [], "links": []}
@@ -109,7 +112,7 @@ def build_graph_json(min_weight: int = 1, limit_nodes: int = 300, tag: Optional[
                 ORDER BY weight DESC""".format(ids=",".join("?" * len(entity_ids))),
                 [min_weight] + list(entity_ids) + list(entity_ids)
             ).fetchall()
-            
+
             for row in edges_rows:
                 links.append({
                     "source": f"e_{row['entity_a']}",
@@ -130,7 +133,7 @@ def build_graph_json(min_weight: int = 1, limit_nodes: int = 300, tag: Optional[
                 # Reuse logic if needed, but for now just fetch recent ones for the graph
                 pass
             a_query += " ORDER BY created_at DESC LIMIT 50"
-            
+
             a_rows = conn.execute(a_query, a_params).fetchall()
             for r in a_rows:
                 article_nodes.append({
@@ -141,7 +144,7 @@ def build_graph_json(min_weight: int = 1, limit_nodes: int = 300, tag: Optional[
                     "thematic_label": r["thematic_label"],
                     "count": 5 # fixed size for articles
                 })
-                
+
                 # Link article to its entities (top 5 entities only to avoid clutter)
                 ae_rows = conn.execute(
                     "SELECT entity_id FROM article_entities WHERE article_id = ? LIMIT 5",
@@ -182,11 +185,6 @@ def run_nightly_analysis() -> dict:
     Full graph analysis using NetworkX.
     Returns insights dict stored in DB for morning digest.
     """
-    try:
-        import networkx as nx
-    except ImportError:
-        logger.warning("NetworkX not installed — skipping graph analysis")
-        return {}
 
     graph_data = build_graph_json(min_weight=1)
     if not graph_data["nodes"]:
@@ -284,5 +282,4 @@ async def run_loop(interval_seconds: int = 30):
             logger.error("Graph agent loop error: %s", e, exc_info=True)
         await asyncio.sleep(interval_seconds)
 if __name__ == "__main__":
-    import asyncio
     run_nightly_analysis()

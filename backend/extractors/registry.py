@@ -1,7 +1,13 @@
-import re
 import logging
-from typing import Dict, Type, Optional
+import re
+
 from .base import BaseExtractor
+from .github import GitHubExtractor
+from .linkedin import LinkedInExtractor
+from .twitter import TwitterExtractor
+from .vision import VisionExtractor
+from .web import WebExtractor
+from .youtube import YouTubeExtractor
 
 logger = logging.getLogger("extractors.registry")
 
@@ -9,10 +15,10 @@ class ExtractorRegistry:
     """
     Registry for content extractors, routing URLs to the appropriate implementation.
     """
-    
+
     def __init__(self):
-        self._extractors: Dict[str, BaseExtractor] = {}
-        self._platform_patterns: Dict[str, str] = {
+        self._extractors: dict[str, BaseExtractor] = {}
+        self._platform_patterns: dict[str, str] = {
             "twitter": r"(x\.com|twitter\.com)",
             "linkedin": r"linkedin\.com",
             "youtube": r"(youtube\.com|youtu\.be)",
@@ -21,12 +27,6 @@ class ExtractorRegistry:
         self._setup_defaults()
 
     def _setup_defaults(self):
-        from .twitter import TwitterExtractor
-        from .linkedin import LinkedInExtractor
-        from .youtube import YouTubeExtractor
-        from .github import GitHubExtractor
-        from .web import WebExtractor
-        from .vision import VisionExtractor
 
         self.register("twitter", TwitterExtractor())
         self.register("linkedin", LinkedInExtractor())
@@ -39,17 +39,17 @@ class ExtractorRegistry:
         self._extractors[name] = extractor
         logger.debug("Registered extractor: %s", name)
 
-    def get_extractor_for_url(self, url: str, platform: Optional[str] = None) -> BaseExtractor:
+    def get_extractor_for_url(self, url: str, platform: str | None = None) -> BaseExtractor:
         # 1. Explicit platform check
         if platform in self._extractors:
             return self._extractors[platform]
-        
+
         # 2. Pattern matching
         for name, pattern in self._platform_patterns.items():
             if re.search(pattern, url, re.IGNORECASE):
                 if name in self._extractors:
                     return self._extractors[name]
-        
+
         # 3. Default to web
         return self._extractors.get("web")
 

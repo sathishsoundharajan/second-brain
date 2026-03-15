@@ -85,7 +85,7 @@ interface GraphParams {
   includeArticles?: boolean;
 }
 
-export async function fetchGraphData(params: GraphParams = {}): Promise<any> {
+export async function fetchGraphData(params: GraphParams = {}): Promise<{ nodes: any[], links: any[] }> {
   const searchParams = new URLSearchParams();
   if (params.tag) searchParams.append("tag", params.tag);
   if (params.platform) searchParams.append("platform", params.platform);
@@ -161,5 +161,21 @@ export async function fetchSharedContent(token: string) {
     if (resp.status === 410) throw new Error("Link expired");
     throw new Error("Shared content not found");
   }
+  return resp.json();
+}
+
+export async function fetchConfig() {
+  const resp = await fetch(`${API_BASE_URL}/api/system/config`);
+  if (!resp.ok) throw new Error("Failed to fetch system config");
+  return resp.json();
+}
+
+export async function updateConfig(data: Record<string, any>) {
+  const resp = await fetch(`${API_BASE_URL}/api/system/config`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!resp.ok) throw new Error("Failed to update system config");
   return resp.json();
 }

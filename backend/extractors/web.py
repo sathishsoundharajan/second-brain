@@ -1,15 +1,18 @@
 import logging
-import trafilatura
-import httpx
 from io import BytesIO
-from typing import Dict, Any, Optional
+from typing import Any
+
+import httpx
+import trafilatura
+from pypdf import PdfReader
+
 from .base import BaseExtractor
 from .utils import fetch_html, fetch_with_browser
 
 logger = logging.getLogger("extractors.web")
 
 class WebExtractor(BaseExtractor):
-    async def extract(self, url: str, **kwargs) -> Dict[str, Any]:
+    async def extract(self, url: str, **kwargs) -> dict[str, Any]:
         """General web article extraction with PDF support and JS fallback."""
         if url.lower().endswith(".pdf"):
             return await self._extract_pdf(url)
@@ -19,7 +22,7 @@ class WebExtractor(BaseExtractor):
             result = await self._extract_with_trafilatura(url, html)
             if result:
                 return result
-            
+
             # JS Fallback
             if "<div id=\"root\"" in html or "<div id=\"__next\"" in html:
                 logger.info("Page seems to need JS — trying playwright for %s", url)
@@ -46,10 +49,9 @@ class WebExtractor(BaseExtractor):
             "_extractor": "none",
         }
 
-    async def _extract_pdf(self, url: str) -> Dict[str, Any]:
+    async def _extract_pdf(self, url: str) -> dict[str, Any]:
         """Extract text from PDF using pypdf."""
         try:
-            from pypdf import PdfReader
             async with httpx.AsyncClient(timeout=30) as client:
                 resp = await client.get(url)
                 if resp.status_code == 200:
@@ -57,7 +59,7 @@ class WebExtractor(BaseExtractor):
                     text = ""
                     for page in pdf.pages:
                         text += page.extract_text() + "\n"
-                    
+
                     if len(text.strip()) > 100:
                         return {
                             "clean_text": text.strip(),
@@ -70,7 +72,7 @@ class WebExtractor(BaseExtractor):
             logger.error("PDF extraction failed for %s: %s", url, e)
         return {}
 
-    async def _extract_with_trafilatura(self, url: str, html: str) -> Optional[Dict[str, Any]]:
+    async def _extract_with_trafilatura(self, url: str, html: str) -> dict[str, Any] | None:
         try:
             result = trafilatura.bare_extraction(
                 html, url=url,
@@ -78,7 +80,7 @@ class WebExtractor(BaseExtractor):
                 include_tables=True,
                 favor_precision=True,
             )
-            
+
             # Trafilatura compatibility check
             def get_val(obj, key, default=None):
                 if isinstance(obj, dict): return obj.get(key, default)

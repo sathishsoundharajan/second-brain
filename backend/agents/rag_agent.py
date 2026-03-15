@@ -1,13 +1,15 @@
 import logging
+from typing import Any
+
 import httpx
 import numpy as np
-from typing import List, Dict, Any, Optional
+
 from config import settings
 from database import get_all_embeddings, get_article
 
 logger = logging.getLogger("agent.rag")
 
-async def get_query_embedding(query: str) -> Optional[List[float]]:
+async def get_query_embedding(query: str) -> list[float] | None:
     """Generate embedding for a search query via Ollama."""
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -24,13 +26,13 @@ async def get_query_embedding(query: str) -> Optional[List[float]]:
         logger.error("Error getting query embedding: %s", e)
         return None
 
-def cosine_similarity(v1: List[float], v2: List[float]) -> float:
+def cosine_similarity(v1: list[float], v2: list[float]) -> float:
     """Calculate cosine similarity between two vectors."""
     a = np.array(v1)
     b = np.array(v2)
     return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
 
-async def semantic_search(query: str, limit: int = 5) -> List[Dict[str, Any]]:
+async def semantic_search(query: str, limit: int = 5) -> list[dict[str, Any]]:
     """Perform semantic search across all stored articles."""
     query_vec = await get_query_embedding(query)
     if not query_vec:
@@ -66,11 +68,11 @@ async def semantic_search(query: str, limit: int = 5) -> List[Dict[str, Any]]:
 
     return enriched_results
 
-async def answer_question(question: str) -> Dict[str, Any]:
+async def answer_question(question: str) -> dict[str, Any]:
     """Answer a user question using RAG (semantic search + LLM)."""
     # 1. Retrieve relevant context
     context_articles = await semantic_search(question, limit=3)
-    
+
     if not context_articles:
         return {
             "answer": "I don't have any specific information in my brain about that yet.",
@@ -109,11 +111,11 @@ Answer concisely and accurately. Include references to the sources if helpful.
             )
             response.raise_for_status()
             answer_text = response.json().get("response", "")
-            
+
             return {
                 "answer": answer_text,
                 "sources": [
-                    {"id": a["id"], "title": a["title"], "url": a["url"]} 
+                    {"id": a["id"], "title": a["title"], "url": a["url"]}
                     for a in context_articles
                 ]
             }

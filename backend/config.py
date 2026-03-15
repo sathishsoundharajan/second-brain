@@ -3,11 +3,13 @@ config.py — All configuration loaded from .env
 No Google/Gemini keys. ADK uses Ollama exclusively.
 """
 
+import logging
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 
-_root = Path(__file__).parent.parent
+_root = Path(__file__).parent
 load_dotenv(_root / ".env")
 
 
@@ -46,7 +48,6 @@ class Settings:
     MORNING_DIGEST_HOUR: int = int(os.getenv("MORNING_DIGEST_HOUR", "7"))
 
     def validate(self):
-        import logging
         log = logging.getLogger("config")
         if not self.TELEGRAM_BOT_TOKEN:
             log.warning("TELEGRAM_BOT_TOKEN not set — run get_chat_id.py after adding it")

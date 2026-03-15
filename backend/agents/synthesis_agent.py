@@ -1,15 +1,15 @@
+import asyncio
 import logging
-import json
-import httpx
 from datetime import datetime
-from typing import List, Dict, Any
+from typing import Any
 
-try:
-    from backend.database import get_db
-    from backend.config import settings
-except ImportError:
-    from database import get_db
-    from config import settings
+import httpx
+
+import config
+from database import get_db
+from utils.ollama_utils import ensure_model_pulled, is_ollama_online
+
+settings = config.settings
 
 logger = logging.getLogger(__name__)
 
@@ -17,8 +17,14 @@ async def run_synthesis():
     """
     Analyzes top clusters and generates synthesis notes that cross-link them.
     """
+    # Guard: Ensure Ollama is online
+    if not await is_ollama_online():
+        logger.warning("Synthesis skipped: Ollama service is offline.")
+        return
+
+    await ensure_model_pulled(settings.OLLAMA_MODEL)
     logger.info("Starting knowledge synthesis process...")
-    
+
     # 1. Fetch top clusters by size
     with get_db() as conn:
         clusters = conn.execute(
@@ -29,7 +35,7 @@ async def run_synthesis():
                ORDER BY count DESC 
                LIMIT 5"""
         ).fetchall()
-    
+
     if not clusters:
         logger.warning("No clusters found for synthesis.")
         return
@@ -39,19 +45,19 @@ async def run_synthesis():
     for cluster in clusters:
         cid = cluster['cluster_id']
         label = cluster['thematic_label']
-        
+
         with get_db() as conn:
             # Fetch headlines and summaries for this cluster
             rows = conn.execute(
                 "SELECT title, summary FROM articles WHERE cluster_id = ? LIMIT 15",
                 (cid,)
             ).fetchall()
-            
+
             content_summary = "\n".join([
-                f"- {r['title']}: { (r['summary'] or '')[:200] }..." 
+                f"- {r['title']}: { (r['summary'] or '')[:200] }..."
                 for r in rows if r['title']
             ])
-            
+
             cluster_contexts.append({
                 "id": cid,
                 "label": label,
@@ -66,7 +72,7 @@ async def run_synthesis():
     if len(cluster_contexts) >= 2:
         await synthesize_cross_cluster(cluster_contexts)
 
-async def synthesize_cluster(ctx: Dict[str, Any]):
+async def synthesize_cluster(ctx: dict[str, Any]):
     """Generates a deep-dive synthesis note for a single cluster."""
     prompt = f"""
     You are a Research Assistant for a user's Second Brain.
@@ -83,7 +89,7 @@ async def synthesize_cluster(ctx: Dict[str, Any]):
     
     Format as clean Markdown.
     """
-    
+
     try:
         content = await call_llm(prompt)
         if content:
@@ -97,10 +103,10 @@ async def synthesize_cluster(ctx: Dict[str, Any]):
     except Exception as e:
         logger.error(f"Failed cluster synthesis for {ctx['label']}: {e}")
 
-async def synthesize_cross_cluster(contexts: List[Dict[str, Any]]):
+async def synthesize_cross_cluster(contexts: list[dict[str, Any]]):
     """Generates a synthesis that connects multiple different clusters."""
     cluster_desc = "\n\n".join([f"CLUSTER: {c['label']}\n{c['context'][:500]}" for c in contexts])
-    
+
     prompt = f"""
     You are a Knowledge Librarian. You are analyzing several distinct themes in a user's research database:
     
@@ -113,7 +119,7 @@ async def synthesize_cross_cluster(contexts: List[Dict[str, Any]]):
     
     Avoid AI jargon. Be concise and functional.
     """
-    
+
     try:
         content = await call_llm(prompt)
         if content:
@@ -152,11 +158,10 @@ def save_synthesis_article(title: str, summary: str, content: str, cluster_id: i
                 url, title, summary, clean_text, source, content_type, 
                 cluster_id, thematic_label, ai_status, extraction_status
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (url, title, summary, content, "system", "synthesis", 
+            (url, title, summary, content, "system", "synthesis",
              cluster_id, thematic_label, "done", "done")
         )
     logger.info(f"Saved synthesis: {title}")
 
 if __name__ == "__main__":
-    import asyncio
     asyncio.run(run_synthesis())

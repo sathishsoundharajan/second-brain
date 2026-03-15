@@ -15,15 +15,20 @@ import asyncio
 import json
 import logging
 import re
-from typing import Optional
 
 import httpx
 
 from config import settings
 from database import (
-    pop_queue_item, complete_queue_item, fail_queue_item,
-    get_article, update_article, db_log
+    complete_queue_item,
+    db_log,
+    fail_queue_item,
+    get_article,
+    get_db,
+    pop_queue_item,
+    update_article,
 )
+from utils.ollama_utils import ensure_model_pulled, is_ollama_online
 
 logger = logging.getLogger("agent.understanding")
 
@@ -66,7 +71,7 @@ Rules:
 #  Ollama call
 # ─────────────────────────────────────────────────────────────
 
-async def call_ollama(prompt: str) -> Optional[str]:
+async def call_ollama(prompt: str) -> str | None:
     """Call Ollama generate API. Returns raw text response."""
     try:
         async with httpx.AsyncClient(timeout=120) as client:
@@ -93,7 +98,7 @@ async def call_ollama(prompt: str) -> Optional[str]:
     return None
 
 
-def parse_llm_response(raw: str) -> Optional[dict]:
+def parse_llm_response(raw: str) -> dict | None:
     """Parse JSON from LLM response, handling common formatting issues."""
     if not raw:
         return None
@@ -182,6 +187,19 @@ async def understand_article(article: dict) -> dict:
     Run LLM understanding on an article.
     Returns dict of fields to update.
     """
+    # Guard: Ensure Ollama is online
+    if not await is_ollama_online():
+        logger.info("Ollama offline, falling back to keywords for #%d", article["id"])
+        # Same fallback logic as below
+        text = article.get("clean_text", "")
+        tags = rule_based_tags(text)
+        return {
+            "tags": json.dumps(tags),
+            "ai_status": "fallback",
+            "_entities": {},
+        }
+
+    await ensure_model_pulled(settings.OLLAMA_MODEL)
     text = article.get("clean_text", "")
     title = article.get("title", "")
 
@@ -211,14 +229,14 @@ async def understand_article(article: dict) -> dict:
         if parsed:
             tags = normalise_tags(parsed.get("tags", []))
             entities = normalise_entities(parsed.get("entities", {}))
-            
+
             # Title Enrichment Logic
             ai_title = parsed.get("title", "").strip()
             final_title = title
-            
+
             # If current title is empty, "(no title)", or look like a generic placeholder
             generic_titles = (
-                "(no title)", "twitter post", "linkedin post", "untethered node", 
+                "(no title)", "twitter post", "linkedin post", "untethered node",
                 "sign up | linkedin", "login | linkedin", "linkedin", "x.com", "youtube"
             )
             is_generic = not title or title.lower().strip() in generic_titles
@@ -295,7 +313,6 @@ async def run_once():
 
 def _store_entities_for_graph(article_id: int, entities: dict):
     """Upsert entities into DB and create article_entity links."""
-    from database import get_db
     with get_db() as conn:
         for etype, names in entities.items():
             for name in names:

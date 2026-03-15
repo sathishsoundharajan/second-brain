@@ -17,9 +17,11 @@ from pathlib import Path
 
 # Load .env from project root
 from dotenv import load_dotenv
+
 load_dotenv(Path(__file__).parent.parent / ".env")
 
 import os
+
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 
 if not TOKEN:
@@ -28,10 +30,11 @@ if not TOKEN:
     sys.exit(1)
 
 
-async def main():
-    from telegram import Update
-    from telegram.ext import Application, MessageHandler, CommandHandler, ContextTypes, filters
+from telegram import Update
+from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
+
+async def main():
     print("\n🤖  Chat ID Finder running...")
     print("━" * 45)
     print("➡  Open Telegram and send ANY message to your bot.")
@@ -41,13 +44,13 @@ async def main():
     async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE):
         chat = update.effective_chat
         user = update.effective_user
-        print(f"✅  FOUND YOUR CHAT ID!")
-        print(f"━" * 45)
+        print("✅  FOUND YOUR CHAT ID!")
+        print("━" * 45)
         print(f"   Chat ID  : {chat.id}")
         print(f"   Your name: {user.full_name}")
         print(f"   Username : @{user.username or 'none'}")
-        print(f"━" * 45)
-        print(f"\n📋  Add this to your .env file:")
+        print("━" * 45)
+        print("\n📋  Add this to your .env file:")
         print(f"    TELEGRAM_ALLOWED_CHAT_IDS={chat.id}\n")
         await update.message.reply_text(
             f"✅ Got it!\n\nYour chat ID is: `{chat.id}`\n\n"

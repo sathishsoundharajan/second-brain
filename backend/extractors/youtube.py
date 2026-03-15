@@ -1,22 +1,25 @@
-import re
 import logging
+import re
+from typing import Any
+
 import trafilatura
-from typing import Dict, Any
+from youtube_transcript_api import YouTubeTranscriptApi
+
+from utils.platform_detector import extract_youtube_video_id
+
 from .base import BaseExtractor
 from .utils import fetch_with_browser
-from utils.platform_detector import extract_youtube_video_id
 
 logger = logging.getLogger("extractors.youtube")
 
 class YouTubeExtractor(BaseExtractor):
-    async def extract(self, url: str, **kwargs) -> Dict[str, Any]:
+    async def extract(self, url: str, **kwargs) -> dict[str, Any]:
         """YouTube extraction via transcript API or metadata fallback."""
         video_id = extract_youtube_video_id(url)
         if not video_id:
             return {}
 
         try:
-            from youtube_transcript_api import YouTubeTranscriptApi
             api = YouTubeTranscriptApi()
             transcript_list = api.list(video_id)
 
@@ -55,7 +58,7 @@ class YouTubeExtractor(BaseExtractor):
         html = await fetch_with_browser(url)
         if html:
             result = trafilatura.bare_extraction(html)
-            
+
             def get_val(obj, key, default=None):
                 if isinstance(obj, dict): return obj.get(key, default)
                 return getattr(obj, key, default)

@@ -1,7 +1,8 @@
 import logging
-from typing import List, Optional
-from fastapi import APIRouter, HTTPException, Depends
+
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
+
 from agents.rag_agent import answer_question, semantic_search
 
 logger = logging.getLogger("api.chat")
@@ -17,9 +18,9 @@ class ChatSource(BaseModel):
 
 class ChatResponse(BaseModel):
     answer: str
-    sources: List[ChatSource] = []
+    sources: list[ChatSource] = []
 
-@router.post("/", response_model=ChatResponse)
+@router.post("", response_model=ChatResponse)
 async def chat_with_brain(request: ChatRequest):
     """Ask your Second Brain a question and get a context-aware answer."""
     try:

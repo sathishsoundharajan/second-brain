@@ -1,16 +1,13 @@
 
 import asyncio
-import os
 import sys
 from pathlib import Path
 
-# Add backend to sys.path
-backend_path = Path("/Users/swathish/Workspaces/personal-apps/second-brain/backend")
-sys.path.append(str(backend_path))
 
-from extractors.registry import registry
-from collectors.rss_collector import fetch_feed
 import feedparser
+
+from collectors.rss_collector import fetch_feed
+from extractors.registry import registry
 
 TEST_URLS = {
     "linkedin": "https://www.linkedin.com/posts/addyosmani_ai-programming-softwareengineering-activity-7437021935294844928-y20v?utm_source=social_share_send&utm_medium=member_desktop_web&rcm=ACoAAA6W0P8Bkxs6dQZLR5p8ph2LAHWU9zsCqmg",
@@ -23,7 +20,7 @@ TEST_URLS = {
     "substack_note": "https://substack.com/@richholmes/note/c-213505667?r=6am0s&utm_source=notes-share-action&utm_medium=web"
 }
 
-async def test_extractor(name, url, platform=None):
+async def _do_extraction_test(name, url, platform=None):
     print(f"\n[{name}] Testing {url}...")
     extractor = registry.get_extractor_for_url(url, platform=platform)
     print(f"   Using Extractor: {extractor.__class__.__name__}")
@@ -36,15 +33,15 @@ async def test_extractor(name, url, platform=None):
 
 async def run_tests():
     print("🚀 Starting Modular Extraction Verification...")
-    
+
     # Platform specific extractors
-    await test_extractor("LinkedIn", TEST_URLS["linkedin"], "linkedin")
-    await test_extractor("Twitter", TEST_URLS["twitter"], "twitter")
-    await test_extractor("Twitter Junk", TEST_URLS["twitter_junk"], "twitter")
-    await test_extractor("Twitter Regression", TEST_URLS["twitter_regression"], "twitter")
-    await test_extractor("YouTube", TEST_URLS["youtube"], "youtube")
-    await test_extractor("Medium", TEST_URLS["medium"], "web")
-    await test_extractor("Substack Note", TEST_URLS["substack_note"], "web")
+    await _do_extraction_test("LinkedIn", TEST_URLS["linkedin"], "linkedin")
+    await _do_extraction_test("Twitter", TEST_URLS["twitter"], "twitter")
+    await _do_extraction_test("Twitter Junk", TEST_URLS["twitter_junk"], "twitter")
+    await _do_extraction_test("Twitter Regression", TEST_URLS["twitter_regression"], "twitter")
+    await _do_extraction_test("YouTube", TEST_URLS["youtube"], "youtube")
+    await _do_extraction_test("Medium", TEST_URLS["medium"], "web")
+    await _do_extraction_test("Substack Note", TEST_URLS["substack_note"], "web")
 
     # RSS Feed (Special case, uses collector)
     print("\n[RSS] Testing Archdaily...")

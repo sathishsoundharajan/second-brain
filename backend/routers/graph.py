@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Query, HTTPException
-from typing import Optional
-from database import get_db
+
+from fastapi import APIRouter, HTTPException, Query
+
 from agents.graph_agent import build_graph_json
+from database import get_db
 from schemas import GraphResponse
 
 router = APIRouter(prefix="/api/graph", tags=["Knowledge Graph"])
@@ -10,14 +11,14 @@ router = APIRouter(prefix="/api/graph", tags=["Knowledge Graph"])
 async def get_graph(
     min_weight: int = Query(1, ge=1),
     limit: int = Query(300, ge=10, le=1000),
-    tag: Optional[str] = None,
-    platform: Optional[str] = None,
+    tag: str | None = None,
+    platform: str | None = None,
     include_articles: bool = Query(False)
 ):
     return build_graph_json(
-        min_weight=min_weight, 
-        limit_nodes=limit, 
-        tag=tag, 
+        min_weight=min_weight,
+        limit_nodes=limit,
+        tag=tag,
         platform=platform,
         include_articles=include_articles
     )

@@ -10,11 +10,14 @@ REFACTORED: Uses modular extractors in backend/extractors/
 
 import asyncio
 import logging
-from typing import Optional
 
 from database import (
-    pop_queue_item, complete_queue_item, fail_queue_item,
-    get_article, update_article, db_log
+    complete_queue_item,
+    db_log,
+    fail_queue_item,
+    get_article,
+    pop_queue_item,
+    update_article,
 )
 from extractors.registry import registry
 
@@ -28,7 +31,7 @@ async def extract_article(article: dict) -> dict:
     """Route to the right extraction strategy using modular extractors."""
     url = article["url"]
     platform = article.get("platform")
-    
+
     extractor = registry.get_extractor_for_url(url, platform=platform)
     if not extractor:
         # Should not happen as 'web' is default in registry
@@ -36,7 +39,7 @@ async def extract_article(article: dict) -> dict:
 
     logger.debug("Routing %s to %s", url, extractor.__class__.__name__)
     result = await extractor.extract(url)
-    
+
     # Vision Fallback Logic
     # If extraction is partial/failed for hard platforms, try Vision
     if result.get("extraction_status") != "done" and platform in ("twitter", "x", "linkedin"):

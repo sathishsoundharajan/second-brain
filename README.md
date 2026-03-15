@@ -41,6 +41,7 @@ chmod +x setup.sh && ./setup.sh
 
 ### 4. Configure
 ```bash
+cd backend
 cp .env.example .env
 # Edit .env:
 #   TELEGRAM_BOT_TOKEN=your_token
@@ -49,14 +50,19 @@ cp .env.example .env
 
 ### 5. Start
 ```bash
+# Start Backend
 cd backend
 uv run python main.py
+
+# Start Frontend (separate terminal)
+cd frontend
+npm run dev
 ```
 
 ### 6. Test
 ```bash
-curl http://localhost:8000/health
-# → {"status":"ok","version":"1.0.0"}
+curl http://localhost:8000/api/health
+# → {"status":"ok","version":"1.1.0"}
 ```
 
 ### 7. Start saving!
@@ -66,28 +72,51 @@ Share any URL to your Telegram bot from any app on your phone.
 
 ## API Reference
 
+### 📰 Articles
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/health` | Health check |
-| GET | `/api/articles` | List articles (paginated) |
-| GET | `/api/articles?search=rag` | Full-text search |
-| GET | `/api/articles?platform=youtube` | Filter by platform |
-| GET | `/api/articles?is_read=0` | Unread only |
-| GET | `/api/articles/{id}` | Article detail + related |
-| POST | `/api/articles` | Save article (extension) |
-| PATCH | `/api/articles/{id}/read` | Mark as read |
-| PATCH | `/api/articles/{id}/archive` | Mark as archived |
-| PATCH | `/api/articles/{id}/star` | Toggle star |
-| DELETE | `/api/articles/{id}` | Delete |
-| GET | `/api/articles/{id}/export` | Export to Markdown |
-| GET | `/api/stats` | System stats |
-| GET | `/api/insights` | Recent AI graph insights |
-| GET | `/api/graph` | Knowledge graph JSON (D3) |
-| GET | `/api/graph/entity/{id}/articles` | Entity's articles |
-| GET | `/api/feeds` | RSS feeds |
-| POST | `/api/feeds` | Add RSS feed |
-| POST | `/api/digest/send` | Trigger morning digest |
-| GET | `/api/logs` | System logs |
+| GET | `/api/articles` | List & Search (limit, offset, platform, search, is_read) |
+| GET | `/api/articles/{id}` | Detail + Related Neural Connections |
+| POST | `/api/articles` | Save URL (Extension / Clip) |
+| PATCH | `/api/articles/{id}` | Update (read, star, notes, tags) |
+| DELETE | `/api/articles/{id}` | Permanently remove |
+| POST | `/api/articles/bulk` | Bulk Action (read, star, archive, delete) |
+| GET | `/api/articles/{id}/export`| Export to Obsidian/Markdown |
+
+### 🤖 Intelligence & Chat
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/chat` | RAG Chat with your Brain |
+| GET | `/api/chat/semantic-search`| Vector search query |
+| GET | `/api/insights` | Recent AI Graph Analysis findings |
+
+### 🌐 Knowledge Graph
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/graph` | Full D3.js Graph JSON |
+| GET | `/api/graph/entity/{id}/articles` | Filtered articles by graph node |
+
+### 📡 Data & Feeds
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/feeds` | List all active RSS/YouTube feeds |
+| POST | `/api/feeds` | Add new RSS/YouTube feed |
+| DELETE | `/api/feeds/{id}` | Deactivate crawler for a feed |
+| POST | `/api/digest/send` | Force trigger Telegram digest |
+
+### ⚙️ System & Admin
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/health` | Status check (v1.1.0) |
+| GET | `/api/system/notifications`| Header counters (unread/pending) |
+| GET | `/api/system/config` | Persisted configuration settings |
+| PATCH | `/api/system/config` | Update theme or crawl intervals |
+| GET | `/api/system/queue` | Detailed crawler/agent queue status |
+| GET | `/api/system/export` | Full Brain Database JSON Export |
+| GET | `/api/stats` | Reading velocity & system metrics |
+| GET | `/api/logs` | Real-time system logs |
+| POST | `/api/share` | Generate public sharing token |
+| GET | `/api/share/view/{token}`| View publicly shared content |
 
 ---
 
@@ -152,30 +181,23 @@ If Ollama is unavailable, Agent 2 falls back to rule-based keyword tagging autom
 
 ```
 second-brain/
-├── backend/
+├── backend/                     # Python 3.12+ (uv workspace)
 │   ├── main.py                  # FastAPI entry point
 │   ├── config.py                # Settings from .env
 │   ├── database.py              # SQLite schema + Vector helpers
-│   ├── scheduler.py             # Global task orchestration
-│   ├── agents/
-│   │   ├── intake_agent.py      # Master dispatcher for extraction
-│   │   ├── clustering_agent.py  # Thematic cluster detection (K-Means)
-│   │   ├── synthesis_agent.py   # High-level cognitive synthesis
-│   │   ├── search_agent.py      # Semantic & keyword search engine
-│   │   └── notification_agent.py # Telegram digest delivery
-│   ├── extractors/              # Modular extraction platform
-│   │   ├── base.py              # Extractor interface
-│   │   ├── vision.py            # Playwright + Multimodal Vision LLM fallback
-│   │   └── linkedin.py, twitter.py... platforms
-│   ├── collectors/
-│   │   ├── telegram_collector.py
-│   │   ├── youtube_collector.py
-│   │   └── rss_collector.py
-│   └── data/                    # SQLite database + Logs
-├── frontend/                    # Next.js 14 Dashboard (PWA enabled)
-├── extension/                   # Chrome extension for Deep Context Capture
-├── setup.sh                     # Zero-config setup script
-└── uv.lock                      # Standard dependency lock
+│   ├── worker.py                # Background task processor
+│   ├── scheduler.py             # Global job orchestration
+│   ├── agents/                  # AI logic (Orchestrator, Clustering, Synthesis)
+│   ├── collectors/              # RSS, YouTube, Telegram collectors
+│   ├── routers/                 # Modular API routes
+│   └── tests/                   # Pytest suite (Agent lifecycles, etc.)
+├── frontend/                    # Next.js 14 Dashboard
+│   ├── src/app/layout.tsx       # Root layout (SSR optimized)
+│   ├── src/components/          # UI Components (D3, Chat, etc.)
+│   └── src/hooks/               # Data fetching & state logic
+├── launchd/                     # macOS System services
+├── setup.sh                     # Monorepo initialization script
+└── pyproject.toml               # UV Workspace configuration
 ```
 
 ---
@@ -184,14 +206,10 @@ second-brain/
 
 | Phase | Status | Description |
 |-------|--------|-------------|
-| 1 | ✅ | Telegram bot + FastAPI + SQLite |
-| 2 | ✅ | YouTube API + RSS collectors |
-| 3 | ✅ | Content extraction (trafilatura) |
-| 4 | ✅ | Next.js Dashboard + Knowledge Graph |
-| 5 | ✅ | Ollama AI Agents (Clustering, Synthesis) |
-| 6 | ✅ | Semantic Search & RAG (Ask Your Brain) |
-| 7 | ✅ | Chrome Extension (Deep Context) |
-| 8 | ✅ | PWA Support & Public Sharing |
+| 1-8 | ✅ | Core Collectors, Extractors, Graph, Search, UI |
+| 9 | ✅ | Monorepo Refactor & UV Workspace |
+| 10 | ✅ | Live Notifications & UX Polish |
+| 11 | ✅ | SSR Optimization & Agent Reliability Tests |
 
 ---
 

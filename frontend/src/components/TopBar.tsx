@@ -1,5 +1,7 @@
-import { Plus, Bell, Search, User, Zap, Brain } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Plus, Bell, Search, User, Zap, Brain, Loader2, CheckCircle2 } from "lucide-react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { useTheme } from "@/context/ThemeProvider";
+import { fetchStats } from "@/lib/api";
 
 interface TopBarProps {
   onSearch: (query: string) => void;
@@ -9,19 +11,45 @@ interface TopBarProps {
   onSearchTypeChange: (type: 'keyword' | 'semantic') => void;
 }
 
+interface Stats {
+  total: number;
+  unread: number;
+  pending_queue: number;
+  starred: number;
+}
+
 export function TopBar({ onSearch, onAddClick, searchQuery, searchType, onSearchTypeChange }: TopBarProps) {
-  const [currentTheme, setCurrentTheme] = useState<"light" | "dark">("light");
+  const { theme } = useTheme();
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const notificationRef = useRef<HTMLDivElement>(null);
+
+  const loadStats = useCallback(async () => {
+    try {
+      const data = await fetchStats();
+      setStats(data);
+    } catch (err) {
+      console.error("Failed to load stats:", err);
+    }
+  }, []);
 
   useEffect(() => {
-    const updateTheme = () => {
-      const theme = document.documentElement.getAttribute("data-theme") as "light" | "dark";
-      setCurrentTheme(theme || "light");
+    loadStats();
+    const interval = setInterval(loadStats, 30000); // Poll every 30s
+    return () => clearInterval(interval);
+  }, [loadStats]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
+        setShowNotifications(false);
+      }
     };
-    updateTheme();
-    const observer = new MutationObserver(updateTheme);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => observer.disconnect();
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  const hasNotifications = stats && (stats.unread > 0 || stats.pending_queue > 0);
 
   return (
     <header className="h-20 bg-card border-b border-border flex items-center justify-between px-8 sticky top-0 z-40 transition-colors duration-300">
@@ -60,7 +88,6 @@ export function TopBar({ onSearch, onAddClick, searchQuery, searchType, onSearch
       </div>
 
       <div className="flex items-center gap-6">
-
         <button 
           onClick={onAddClick}
           className="bg-accent text-white px-5 py-2 rounded-full text-sm font-bold flex items-center gap-2 hover:bg-accent/90 transition-all shadow-lg shadow-accent/20 active:scale-95"
@@ -68,13 +95,60 @@ export function TopBar({ onSearch, onAddClick, searchQuery, searchType, onSearch
           <Plus size={16} strokeWidth={2.5} />
           Add thought
         </button>
-        <button 
-          className="text-muted-foreground hover:text-accent transition-colors relative active:scale-95 transition-transform"
-          onClick={() => alert("Notifications feature coming soon!")}
-        >
-          <Bell size={20} strokeWidth={1.5} />
-          <div className="absolute top-0 right-0 w-2 h-2 bg-accent rounded-full border-2 border-card" />
-        </button>
+        
+        <div className="relative" ref={notificationRef}>
+          <button 
+            className={`text-muted-foreground hover:text-accent transition-colors relative active:scale-95 transition-transform ${showNotifications ? 'text-accent' : ''}`}
+            onClick={() => setShowNotifications(!showNotifications)}
+          >
+            <Bell size={20} strokeWidth={1.5} />
+            {hasNotifications && (
+              <div className="absolute -top-1 -right-1 flex items-center justify-center min-w-[15px] h-[15px] bg-accent text-white text-[9px] font-bold rounded-full px-1 border border-card shadow-lg">
+                {(stats.unread + stats.pending_queue) > 9 ? "9+" : stats.unread + stats.pending_queue}
+              </div>
+            )}
+          </button>
+
+          {showNotifications && (
+            <div className="absolute right-0 mt-4 w-72 bg-card border border-border rounded-2xl shadow-2xl p-4 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Intelligence Feed</h3>
+                {stats?.pending_queue === 0 && <CheckCircle2 size={12} className="text-green-500" />}
+              </div>
+              
+              <div className="space-y-4">
+                {stats?.unread ? (
+                  <div className="flex items-start gap-3 p-3 bg-accent/5 rounded-xl border border-accent/10">
+                    <div className="mt-0.5 p-1.5 bg-accent/20 rounded-lg text-accent">
+                      <Brain size={14} />
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-bold text-foreground">{stats.unread} New Insights</div>
+                      <div className="text-[10px] text-muted-foreground">Unread articles pending review in your inbox.</div>
+                    </div>
+                  </div>
+                ) : null}
+
+                {stats?.pending_queue ? (
+                  <div className="flex items-start gap-3 p-3 bg-blue-500/5 rounded-xl border border-blue-500/10">
+                    <div className="mt-0.5 p-1.5 bg-blue-500/20 rounded-lg text-blue-500">
+                      <Loader2 size={14} className="animate-spin" />
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-bold text-foreground">Processing Hive</div>
+                      <div className="text-[10px] text-muted-foreground">{stats.pending_queue} items currently being analyzed by AI agents.</div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="py-2 text-center text-[10px] text-muted-foreground font-medium italic">
+                    All neural networks idle. Cogito, ergo sum.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
         <div className="w-10 h-10 rounded-full bg-muted border border-border overflow-hidden cursor-pointer hover:border-accent transition-colors">
           <div className="w-full h-full flex items-center justify-center bg-muted">
              <User size={20} className="text-muted-foreground" />

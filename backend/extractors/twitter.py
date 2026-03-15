@@ -1,30 +1,32 @@
-import re
 import logging
+import re
+from typing import Any
+
 import httpx
 import trafilatura
-from typing import Dict, Any
+
 from .base import BaseExtractor
-from .utils import fetch_with_browser, HEADERS
+from .utils import HEADERS, fetch_with_browser
 
 logger = logging.getLogger("extractors.twitter")
 
 class TwitterExtractor(BaseExtractor):
-    async def extract(self, url: str, **kwargs) -> Dict[str, Any]:
+    async def extract(self, url: str, **kwargs) -> dict[str, Any]:
         """X/Twitter extraction using Playwright with Nitter fallback."""
         # Try with a more specific tweet selector first
         html = await fetch_with_browser(url, wait_selector='[data-testid="tweetText"]')
-        
+
         if html and html != "BLOCKED":
             text = trafilatura.extract(html, url=url, include_comments=False)
-            
+
             if text:
                 junk_indicators = [
-                    "Trending now", "What’s happening", "Sign up now", 
+                    "Trending now", "What’s happening", "Sign up now",
                     "personalized timeline", "Making sure you're not a bot",
                     "administrator of this website has set up Anubis"
                 ]
                 is_junk = any(ind in text for ind in junk_indicators)
-                
+
                 if len(text) > 20 and not is_junk:
                     return {
                         "title": "Twitter Post",  # Placeholder for AI enrichment
@@ -58,13 +60,13 @@ class TwitterExtractor(BaseExtractor):
                     resp = await client.get(nitter_url)
                     if resp.status_code == 200:
                         text = trafilatura.extract(resp.text, url=nitter_url, include_comments=False)
-                        
+
                         is_nitter_junk = not text or any(ind in text for ind in [
                             "Making sure you're not a bot",
                             "administrator of this website has set up Anubis",
                             "Perché i jeans vanno messi in frigo"
                         ])
-                        
+
                         if text and len(text) > 20 and not is_nitter_junk:
                             return {
                                 "title": "Twitter Post", # Placeholder for AI enrichment
@@ -81,7 +83,7 @@ class TwitterExtractor(BaseExtractor):
 
         return self._url_only(url)
 
-    def _url_only(self, url: str) -> Dict[str, Any]:
+    def _url_only(self, url: str) -> dict[str, Any]:
         """Fallback when tweet text cannot be extracted."""
         return {
             "title": f"Twitter Post: {url.split('/')[-1]}",

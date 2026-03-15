@@ -1,10 +1,13 @@
+import asyncio
 import base64
 import logging
-import asyncio
+from typing import Any
+
 import httpx
-from typing import Dict, Any, Optional
 from playwright.async_api import async_playwright
+
 from config import settings
+
 from .base import BaseExtractor
 from .utils import HEADERS
 
@@ -17,10 +20,10 @@ Return just the extracted text. If it is a tweet, include the author and the twe
 """
 
 class VisionExtractor(BaseExtractor):
-    async def extract(self, url: str, **kwargs) -> Dict[str, Any]:
+    async def extract(self, url: str, **kwargs) -> dict[str, Any]:
         """Vision-based extraction: Take a screenshot and use Ollama Vision to extract text."""
         logger.info("Starting Vision-based extraction for %s", url)
-        
+
         screenshot_b64 = await self._capture_screenshot(url)
         if not screenshot_b64:
             return {"extraction_status": "failed", "_extractor": "vision"}
@@ -37,7 +40,7 @@ class VisionExtractor(BaseExtractor):
 
         return {"extraction_status": "failed", "_extractor": "vision"}
 
-    async def _capture_screenshot(self, url: str) -> Optional[str]:
+    async def _capture_screenshot(self, url: str) -> str | None:
         """Capture a screenshot of the page using Playwright and return Base64."""
         try:
             async with async_playwright() as p:
@@ -48,11 +51,11 @@ class VisionExtractor(BaseExtractor):
                 )
                 page = await context.new_page()
                 await page.goto(url, wait_until="domcontentloaded", timeout=30000)
-                
+
                 # Check for login walls before screenshot
                 content = await page.content()
                 is_wall = any(wall in content for wall in ["Sign in to X", "Sign in to Twitter", "Sign Up | LinkedIn"]) or any(wall in page.url for wall in ["/login", "/signup"])
-                
+
                 if is_wall:
                     logger.info("Vision hit a login wall at %s, aborting", page.url)
                     await browser.close()
@@ -70,7 +73,7 @@ class VisionExtractor(BaseExtractor):
             logger.error("Vision screenshot failed: %s", e)
             return None
 
-    async def _call_vision_llm(self, image_b64: str) -> Optional[str]:
+    async def _call_vision_llm(self, image_b64: str) -> str | None:
         """Call Ollama with the vision model (default: llava)."""
         model = getattr(settings, "OLLAMA_VISION_MODEL", "llava")
         try:

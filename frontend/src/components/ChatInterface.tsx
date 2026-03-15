@@ -3,11 +3,12 @@
 import { useState, useRef, useEffect } from "react";
 import { MessageSquare, X, Send, Bot, User, Loader2, ExternalLink } from "lucide-react";
 import { sendChatMessage } from "@/lib/api";
+import { Article } from "../types";
 
 export function ChatInterface() {
   const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState("");
-  const [chatHistory, setChatHistory] = useState<{role: 'user' | 'bot', content: string, sources?: any[]}[]>([]);
+  const [chatHistory, setChatHistory] = useState<{role: 'user' | 'bot', content: string, sources?: Article[]}[]>([]);
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 

@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import random
-from typing import Optional
+
 import httpx
 from playwright.async_api import async_playwright
 
@@ -18,7 +18,7 @@ HEADERS = {
     "DNT": "1",
 }
 
-async def fetch_with_browser(url: str, wait_selector: Optional[str] = None) -> Optional[str]:
+async def fetch_with_browser(url: str, wait_selector: str | None = None) -> str | None:
     """Fetch page content using a headless browser (Chromium)."""
     try:
         async with async_playwright() as p:
@@ -29,22 +29,22 @@ async def fetch_with_browser(url: str, wait_selector: Optional[str] = None) -> O
             )
             page = await context.new_page()
             await page.goto(url, wait_until="domcontentloaded", timeout=30000)
-            
+
             # Additional wait for content to hydrate
-            await asyncio.sleep(3) 
+            await asyncio.sleep(3)
 
             if wait_selector:
                 try:
                     await page.wait_for_selector(wait_selector, timeout=10000)
                 except Exception:
                     logger.warning("Timeout waiting for selector %s on %s", wait_selector, url)
-            
+
             content = await page.content()
-            
+
             # Check for common login/blocking indicators
             is_twitter_blocked = "Sign in to X" in content or "Sign in to Twitter" in content or "twitter.com/login" in page.url
             is_linkedin_blocked = "Sign Up | LinkedIn" in content or "linkedin.com/login" in page.url or "linkedin.com/signup" in page.url
-            
+
             if is_twitter_blocked or is_linkedin_blocked:
                 logger.info("Login wall detected for %s", url)
                 await browser.close()
@@ -56,7 +56,7 @@ async def fetch_with_browser(url: str, wait_selector: Optional[str] = None) -> O
         logger.error("Playwright fetch failed for %s: %s", url, e)
         return None
 
-async def fetch_html(url: str) -> Optional[str]:
+async def fetch_html(url: str) -> str | None:
     """Fetch page HTML with retry and archive.ph fallback."""
     for attempt in range(3):
         try:

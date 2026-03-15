@@ -1,5 +1,5 @@
 
-import { Inbox, LayoutGrid, Tags, Search, Settings, HelpCircle, LogOut, Zap, Network } from "lucide-react";
+import { Inbox, LayoutGrid, Tags, Search, Settings, HelpCircle, Zap, Network } from "lucide-react";
 
 interface SidebarProps {
   onNavigate?: (id: string) => void;
@@ -72,12 +72,6 @@ export function Sidebar({ onNavigate, activeId = "inbox" }: SidebarProps) {
             </div>
           </button>
         ))}
-        <button 
-          className="text-muted-foreground hover:text-red-500 transition-colors flex items-center justify-center w-10 h-10"
-          onClick={() => alert("Logging out...")}
-        >
-          <LogOut size={20} strokeWidth={1.5} />
-        </button>
       </div>
     </aside>
   );

@@ -1,7 +1,9 @@
 
 import asyncio
+
 from backend.agents.clustering_agent import run_clustering
 from backend.database import init_db
+
 
 async def main():
     print("Initializing DB migration...")

@@ -53,17 +53,21 @@ export function useArticles(initialParams: UseArticlesParams = { is_read: 0, sea
       if (tagsSet.size > 0) {
         setAllTags(prev => Array.from(new Set([...prev, ...Array.from(tagsSet)])));
       }
-    } catch (err: any) {
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to load articles";
       console.error("Failed to fetch articles:", err);
-      setError(err.message || "Failed to load articles");
+      setError(message);
     } finally {
       setLoading(false);
       setLoadingMore(false);
     }
   }, []);
 
+  // Only append if it's explicitly a "load more" triggered by offset change
   useEffect(() => {
-    loadArticles(fetchParams);
+    // If offset is 0, we always reset the list (initial load or filter change)
+    // If offset > 0, we append
+    loadArticles(fetchParams, fetchParams.offset > 0);
   }, [fetchParams, loadArticles]);
 
   const toggleRead = async (article: Article) => {
@@ -76,8 +80,8 @@ export function useArticles(initialParams: UseArticlesParams = { is_read: 0, sea
       } else {
         setArticles(prev => prev.map(a => a.id === article.id ? { ...a, is_read: newStatus } : a));
       }
-    } catch (err: any) {
-      throw new Error(err.message || "Failed to update read status");
+    } catch (err) {
+      throw new Error(err instanceof Error ? err.message : "Failed to update read status");
     }
   };
 
@@ -86,8 +90,8 @@ export function useArticles(initialParams: UseArticlesParams = { is_read: 0, sea
     try {
       await apiUpdateArticle(article.id, { is_starred: newStatus });
       setArticles(prev => prev.map(a => a.id === article.id ? { ...a, is_starred: newStatus } : a));
-    } catch (err: any) {
-      throw new Error(err.message || "Failed to update star status");
+    } catch (err) {
+      throw new Error(err instanceof Error ? err.message : "Failed to update star status");
     }
   };
 
@@ -95,8 +99,8 @@ export function useArticles(initialParams: UseArticlesParams = { is_read: 0, sea
     try {
       await apiDeleteArticle(articleId);
       setArticles(prev => prev.filter(a => a.id !== articleId));
-    } catch (err: any) {
-      throw new Error(err.message || "Failed to delete article");
+    } catch (err) {
+      throw new Error(err instanceof Error ? err.message : "Failed to delete article");
     }
   };
 

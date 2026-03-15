@@ -1,19 +1,16 @@
-import re
-import sqlite3
+import array
 import json
 import logging
+import re
+import sqlite3
 import threading
 from contextlib import contextmanager
-from datetime import datetime
 from pathlib import Path
-from typing import Optional, List, Any, Dict
-try:
-    from backend.config import settings
-except ImportError:
-    from config import settings
-# Lazy import to avoid circular dependency if any
-# from schemas import ArticleCreate, ArticleUpdate
+from typing import Any
 
+import config
+
+_local = threading.local()
 logger = logging.getLogger(__name__)
 
 
@@ -163,6 +160,13 @@ CREATE TABLE IF NOT EXISTS rss_feeds (
     created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+-- ── System settings ──────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 -- ── Knowledge graph — entities ────────────────────────────────
 CREATE TABLE IF NOT EXISTS entities (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -228,78 +232,59 @@ CREATE TABLE IF NOT EXISTS embeddings (
 #  Connection management
 # ─────────────────────────────────────────────────────────────
 
-# Singleton connection and lock for thread-safety
-_db_lock = threading.Lock()
-_connection: sqlite3.Connection | None = None
-_current_db_path: str | None = None
-
 def get_connection(db_path: str | None = None) -> sqlite3.Connection:
     """
-    Returns a singleton SQLite connection with WAL mode and busy timeout.
-    Thread-safe due to _db_lock.
+    Returns a thread-local SQLite connection with WAL mode and busy timeout.
     Supports dependency injection via db_path.
     """
-    global _connection, _current_db_path
-    target_path = db_path or settings.DATABASE_PATH
-    
-    with _db_lock:
-        # If we already have a connection but to a DIFFERENT path, close it (useful for tests)
-        if _connection is not None and _current_db_path != str(target_path):
-            try:
-                _connection.close()
-            except:
-                pass
-            _connection = None
+    target_path = db_path or config.settings.DATABASE_PATH
 
-        if _connection is None:
-            path = Path(target_path)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            
-            _connection = sqlite3.connect(str(path), check_same_thread=False)
-            _connection.row_factory = sqlite3.Row
-            _current_db_path = str(path)
-            
-            # Critical pragmas for concurrency and reliability
-            _connection.execute("PRAGMA journal_mode=WAL")
-            _connection.execute("PRAGMA busy_timeout=5000")
-            _connection.execute("PRAGMA foreign_keys=ON")
-            _connection.execute("PRAGMA synchronous=NORMAL")  # Optimized for WAL
-            
-            logger.info("Database connection initialized (WAL mode, busy_timeout=5s)")
-            
-        return _connection
+    if not hasattr(_local, "connection") or _local.connection is None:
+        path = Path(target_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        conn = sqlite3.connect(str(path), check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+
+        # Critical pragmas for concurrency and reliability
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA synchronous=NORMAL")  # Optimized for WAL
+
+        _local.connection = conn
+        _local.path = str(path)
+        logger.debug(f"DB connection initialized for thread {threading.get_ident()}")
+
+    return _local.connection
 
 
 @contextmanager
 def get_db():
     """
-    Context manager — yields singleton connection.
-    Uses a global lock to prevent concurrent transaction overlap on the shared connection.
+    Context manager — yields thread-local connection.
+    Automatic commit/rollback.
     """
     conn = get_connection()
-    with _db_lock:
-        try:
-            yield conn
-            conn.commit()
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            # Singleton connection stays open
-            pass
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def init_db():
     """Create all tables. Safe to call on every startup."""
     with get_db() as conn:
         conn.executescript(SCHEMA_SQL)
-        
+
         # Migration: Add cluster_id and thematic_label if they don't exist
         try:
             conn.execute("ALTER TABLE articles ADD COLUMN cluster_id INTEGER")
         except sqlite3.OperationalError:
             pass # Already exists
-            
+
         try:
             conn.execute("ALTER TABLE articles ADD COLUMN thematic_label TEXT")
         except sqlite3.OperationalError:
@@ -316,17 +301,18 @@ def init_db():
                 FOREIGN KEY(article_id) REFERENCES articles(id)
             )
         """)
-    
-    logger.info("Database initialised at %s", settings.DATABASE_PATH)
+
+    logger.info("Database initialised at %s", config.settings.DATABASE_PATH)
 
 
 def reset_connection():
-    """Closes and resets the singleton connection (mainly for testing)."""
-    global _connection
-    with _db_lock:
-        if _connection is not None:
-            _connection.close()
-            _connection = None
+    """Closes and resets the thread-local connection."""
+    if hasattr(_local, "connection") and _local.connection is not None:
+        try:
+            _local.connection.close()
+        except:
+            pass
+        _local.connection = None
 
 
 # ─────────────────────────────────────────────────────────────
@@ -337,7 +323,6 @@ def article_exists(url: str) -> bool:
     with get_db() as conn:
         row = conn.execute("SELECT id FROM articles WHERE url = ?", (url,)).fetchone()
         return row is not None
-    return False
 
 
 def create_article(data: Any) -> int:
@@ -360,14 +345,13 @@ def create_article(data: Any) -> int:
                 "INSERT INTO queue (article_id, stage, status, priority) VALUES (?, 'extract', 'pending', 3)",
                 (article_id,)
             )
-            return int(article_id) if article_id is not None else 0
+        return int(article_id) if article_id is not None else 0
     except Exception as e:
         logger.error("Failed to create article: %s", e)
         raise
-    return 0
 
 
-def get_article(article_id: int) -> Optional[dict]:
+def get_article(article_id: int) -> dict | None:
     with get_db() as conn:
         row = conn.execute("SELECT * FROM articles WHERE id = ?", (article_id,)).fetchone()
         return dict(row) if row else None
@@ -376,20 +360,20 @@ def get_article(article_id: int) -> Optional[dict]:
 def list_articles(
     limit: int = 50,
     offset: int = 0,
-    platform: Optional[str] = None,
-    source: Optional[str] = None,
-    is_read: Optional[int] = None,
-    is_starred: Optional[int] = None,
-    search: Optional[str] = None,
-) -> List[dict]:
+    platform: str | None = None,
+    source: str | None = None,
+    is_read: int | None = None,
+    is_starred: int | None = None,
+    search: str | None = None,
+) -> list[dict]:
     """Paginated article list with optional filters and FTS search."""
     if search:
-        # Sanitize FTS5 query: remove special chars that might break MATCH, 
+        # Sanitize FTS5 query: remove special chars that might break MATCH,
         # but allow multiple terms for "natural language" feel.
         clean_q = re.sub(r'[^\w\s]', ' ', search).strip()
         if not clean_q:
             return []
-            
+
         sql = """
             SELECT a.* FROM articles a
             JOIN articles_fts f ON f.rowid = a.id
@@ -397,7 +381,7 @@ def list_articles(
         """
         # Using asterisk for prefix matching on each term for "instant search" feel
         fts_query = " AND ".join([f"{term}*" for term in clean_q.split()])
-        params: List[Any] = [fts_query]
+        params: list[Any] = [fts_query]
         if platform:
             sql += " AND a.platform = ?"
             params.append(platform)
@@ -410,14 +394,18 @@ def list_articles(
         sql += " ORDER BY rank LIMIT ? OFFSET ?"
         params += [limit, offset]
     else:
-        conditions: List[str] = []
-        params_else: List[Any] = []
+        conditions: list[str] = []
+        params_else: list[Any] = []
         if platform:
             conditions.append("platform = ?")
             params_else.append(platform)
         if source:
-            conditions.append("source = ?")
-            params_else.append(source)
+            if source.startswith("!"):
+                conditions.append("source != ?")
+                params_else.append(source[1:])
+            else:
+                conditions.append("source = ?")
+                params_else.append(source)
         if is_read is not None:
             conditions.append("is_read = ?")
             params_else.append(is_read)
@@ -432,7 +420,6 @@ def list_articles(
     with get_db() as conn:
         rows = conn.execute(sql, params if search else params_else).fetchall()
         return [dict(r) for r in rows]
-    return []
 
 
 def update_article(article_id: int, data: Any) -> bool:
@@ -441,7 +428,7 @@ def update_article(article_id: int, data: Any) -> bool:
         data_dict = data.model_dump(exclude_unset=True)
     else:
         data_dict = data
-        
+
     if not data_dict:
         return False
 
@@ -450,10 +437,9 @@ def update_article(article_id: int, data: Any) -> bool:
     with get_db() as conn:
         cur = conn.execute(sql, list(data_dict.values()) + [article_id])
         return cur.rowcount > 0
-    return False
 
 
-def bulk_update_articles(article_ids: List[int], data: dict) -> int:
+def bulk_update_articles(article_ids: list[int], data: dict) -> int:
     """Updates multiple articles at once. Returns count of modified rows."""
     if not article_ids or not data:
         return 0
@@ -463,10 +449,9 @@ def bulk_update_articles(article_ids: List[int], data: dict) -> int:
     with get_db() as conn:
         cur = conn.execute(sql, list(data.values()) + article_ids)
         return cur.rowcount
-    return 0
 
 
-def bulk_delete_articles(article_ids: List[int]) -> int:
+def bulk_delete_articles(article_ids: list[int]) -> int:
     """Deletes multiple articles at once."""
     if not article_ids:
         return 0
@@ -477,7 +462,7 @@ def bulk_delete_articles(article_ids: List[int]) -> int:
     return 0
 
 
-def get_stats() -> Dict[str, Any]:
+def get_stats() -> dict[str, Any]:
     with get_db() as conn:
         total      = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
         unread     = conn.execute("SELECT COUNT(*) FROM articles WHERE is_read=0").fetchone()[0]
@@ -495,14 +480,13 @@ def get_stats() -> Dict[str, Any]:
             "pending_queue": pending_q,
             "by_platform": [dict(r) for r in by_platform],
         }
-    return {"total": 0, "unread": 0, "starred": 0, "pending_queue": 0, "by_platform": []}
 
 
 # ─────────────────────────────────────────────────────────────
 #  Queue helpers
 # ─────────────────────────────────────────────────────────────
 
-def pop_queue_item(stage: str) -> Optional[dict]:
+def pop_queue_item(stage: str) -> dict | None:
     """Atomically claim one pending queue item using a subquery/update pattern."""
     with get_db() as conn:
         # Find one item and update it in the same transaction
@@ -520,11 +504,11 @@ def pop_queue_item(stage: str) -> Optional[dict]:
             """,
             (stage,)
         ).fetchone()
-        
+
         return dict(row) if row else None
 
 
-def get_queue_metrics() -> List[Dict[str, Any]]:
+def get_queue_metrics() -> list[dict[str, Any]]:
     """Returns a breakdown of queue items by stage and status."""
     with get_db() as conn:
         rows = conn.execute(
@@ -538,7 +522,20 @@ def get_queue_metrics() -> List[Dict[str, Any]]:
     return []
 
 
-def complete_queue_item(queue_id: int, next_stage: Optional[str] = None, article_id: Optional[int] = None) -> None:
+def recover_stale_queue_items(timeout_minutes: int = 10) -> int:
+    """Resets items stuck in 'processing' for too long back to 'pending'."""
+    with get_db() as conn:
+        cursor = conn.execute(
+            """UPDATE queue 
+               SET status = 'pending', started_at = NULL 
+               WHERE status = 'processing' 
+               AND started_at < datetime('now', ?)""",
+            (f"-{timeout_minutes} minutes",)
+        )
+        return cursor.rowcount
+
+
+def complete_queue_item(queue_id: int, next_stage: str | None = None, article_id: int | None = None) -> None:
     """Mark queue item done, optionally enqueue the next stage."""
     with get_db() as conn:
         conn.execute("UPDATE queue SET status='done', updated_at=CURRENT_TIMESTAMP WHERE id=?", (queue_id,))
@@ -567,7 +564,7 @@ def fail_queue_item(queue_id: int, error: str, max_attempts: int = 3) -> None:
 #  DB Logging helper
 # ─────────────────────────────────────────────────────────────
 
-def db_log(level: str, component: str, message: str, detail: Optional[dict] = None):
+def db_log(level: str, component: str, message: str, detail: dict | None = None):
     try:
         with get_db() as conn:
             conn.execute(
@@ -578,7 +575,7 @@ def db_log(level: str, component: str, message: str, detail: Optional[dict] = No
         pass  # Never let logging break the app
 
 
-def get_related_articles(article_id: int, limit: int = 5) -> List[dict]:
+def get_related_articles(article_id: int, limit: int = 5) -> list[dict]:
     """Articles sharing entities with the given article."""
     with get_db() as conn:
         entity_ids = [
@@ -610,9 +607,8 @@ def get_related_articles(article_id: int, limit: int = 5) -> List[dict]:
 #  Embedding / Semantic Helpers
 # ─────────────────────────────────────────────────────────────
 
-def save_embedding(article_id: int, vector: List[float], model: str):
+def save_embedding(article_id: int, vector: list[float], model: str):
     """Store vector embedding for an article."""
-    import array
     # Store as float array blob for performance
     vector_blob = array.array('d', vector).tobytes()
     with get_db() as conn:
@@ -623,15 +619,14 @@ def save_embedding(article_id: int, vector: List[float], model: str):
         # Mark AI status as fully done once embedded
         conn.execute("UPDATE articles SET ai_status='done' WHERE id=?", (article_id,))
 
-def get_all_embeddings(model: Optional[str] = None) -> List[Dict[str, Any]]:
+def get_all_embeddings(model: str | None = None) -> list[dict[str, Any]]:
     """Retrieve all embeddings for semantic search calculation."""
-    import array
     sql = "SELECT article_id, vector FROM embeddings"
     params = []
     if model:
         sql += " WHERE model = ?"
         params.append(model)
-        
+
     with get_db() as conn:
         rows = conn.execute(sql, params).fetchall()
         results = []
@@ -640,10 +635,24 @@ def get_all_embeddings(model: Optional[str] = None) -> List[Dict[str, Any]]:
             results.append({"article_id": r['article_id'], "vector": vec})
         return results
 
-def get_embedding(article_id: int) -> Optional[List[float]]:
-    import array
+def get_embedding(article_id: int) -> list[float] | None:
     with get_db() as conn:
         row = conn.execute("SELECT vector FROM embeddings WHERE article_id=?", (article_id,)).fetchone()
         if row:
             return list(array.array('d', row['vector']))
     return None
+
+def get_settings() -> dict:
+    """Returns all system settings as a dictionary."""
+    with get_db() as conn:
+        rows = conn.execute("SELECT key, value FROM settings").fetchall()
+        return {row["key"]: json.loads(row["value"]) for row in rows}
+
+def update_setting(key: str, value: Any) -> None:
+    """Updates or inserts a system setting."""
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+            (key, json.dumps(value))
+        )

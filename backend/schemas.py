@@ -1,98 +1,99 @@
-from pydantic import BaseModel, Field
-from typing import List, Optional, Dict, Any
-from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel
+
 
 # --- Generic ---
 class StatusResponse(BaseModel):
     status: str
-    message: Optional[str] = None
+    message: str | None = None
 
 # --- Articles ---
 class ArticleCreate(BaseModel):
     url: str
-    title: Optional[str] = None
-    highlight: Optional[str] = None
-    selection: Optional[str] = None
+    title: str | None = None
+    highlight: str | None = None
+    selection: str | None = None
     source: str = "manual"
-    notes: Optional[str] = None
-    tags: Optional[str] = "[]"
-    raw_html: Optional[str] = None
-    clean_text: Optional[str] = None
-    thumbnail_url: Optional[str] = None
+    notes: str | None = None
+    tags: str | None = "[]"
+    raw_html: str | None = None
+    clean_text: str | None = None
+    thumbnail_url: str | None = None
 
 class ArticleUpdate(BaseModel):
-    title: Optional[str] = None
-    summary: Optional[str] = None
-    is_read: Optional[int] = None
-    is_starred: Optional[int] = None
-    notes: Optional[str] = None
-    tags: Optional[str] = None
+    title: str | None = None
+    summary: str | None = None
+    is_read: int | None = None
+    is_starred: int | None = None
+    notes: str | None = None
+    tags: str | None = None
 class ArticleBulkAction(BaseModel):
-    ids: List[int]
+    ids: list[int]
     action: str  # 'read', 'unread', 'star', 'unstar', 'archive', 'delete'
-    data: Optional[Dict[str, Any]] = None
+    data: dict[str, Any] | None = None
 
 class ArticleResponse(BaseModel):
     id: int
     url: str
-    title: Optional[str] = None
-    author: Optional[str] = None
-    summary: Optional[str] = None
-    platform: Optional[str] = None
+    title: str | None = None
+    author: str | None = None
+    summary: str | None = None
+    platform: str | None = None
     source: str
-    content_type: Optional[str] = None
+    content_type: str | None = None
     tags: str
     is_read: int
     is_starred: int
     created_at: str
     updated_at: str
-    notes: Optional[str] = None
+    notes: str | None = None
 
 class ArticleListResponse(BaseModel):
-    articles: List[Dict[str, Any]]
-    total: Optional[int] = None
+    articles: list[dict[str, Any]]
+    total: int | None = None
 
 # --- Feeds ---
 class FeedCreate(BaseModel):
     url: str
-    name: Optional[str] = None
+    name: str | None = None
     category: str = "general"
 
 class FeedResponse(BaseModel):
     id: int
     url: str
-    name: Optional[str] = None
+    name: str | None = None
     category: str
     is_active: int
-    last_fetched: Optional[str] = None
+    last_fetched: str | None = None
 
 class FeedListResponse(BaseModel):
-    feeds: List[Dict[str, Any]]
+    feeds: list[dict[str, Any]]
 
 # --- Graph ---
 class GraphNode(BaseModel):
     id: str
     name: str
     type: str
-    count: Optional[int] = 1
-    cluster_id: Optional[int] = None
-    thematic_label: Optional[str] = None
-    group: Optional[int] = 1
+    count: int | None = 1
+    cluster_id: int | None = None
+    thematic_label: str | None = None
+    group: int | None = 1
 
 class GraphLink(BaseModel):
     source: str
     target: str
     weight: int
-    value: Optional[int] = None
-    type: Optional[str] = None
+    value: int | None = None
+    type: str | None = None
 
 class GraphResponse(BaseModel):
-    nodes: List[GraphNode]
-    links: List[GraphLink]
+    nodes: list[GraphNode]
+    links: list[GraphLink]
 
 # --- Insights ---
 class InsightsResponse(BaseModel):
-    insights: Dict[str, Any]
+    insights: dict[str, Any]
 
 # --- Stats ---
 class StatsResponse(BaseModel):
@@ -100,4 +101,4 @@ class StatsResponse(BaseModel):
     unread: int
     starred: int
     pending_queue: int
-    by_platform: List[Dict[str, Any]]
+    by_platform: list[dict[str, Any]]

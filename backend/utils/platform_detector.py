@@ -4,11 +4,9 @@ Used by the Telegram bot and Agent 1 (Intake Agent).
 """
 
 import re
-from urllib.parse import urlparse
-from typing import Tuple
+from urllib.parse import parse_qs, urlencode, urlparse
 
-
-PLATFORM_PATTERNS: list[Tuple[list[str], str, str]] = [
+PLATFORM_PATTERNS: list[tuple[list[str], str, str]] = [
     # (url_patterns, platform, content_type)
     (["youtube.com/watch", "youtu.be/", "youtube.com/shorts/"],    "youtube",   "video"),
     (["youtube.com/playlist"],                                       "youtube",   "playlist"),
@@ -28,7 +26,7 @@ PLATFORM_PATTERNS: list[Tuple[list[str], str, str]] = [
 ]
 
 
-def detect_platform(url: str) -> Tuple[str, str]:
+def detect_platform(url: str) -> tuple[str, str]:
     """
     Returns (platform, content_type) for a URL.
     Falls back to ('blog', 'article') for unknown URLs.
@@ -74,7 +72,6 @@ def clean_url(url: str) -> str:
     try:
         parsed = urlparse(url)
         if parsed.query:
-            from urllib.parse import parse_qs, urlencode
             params = parse_qs(parsed.query, keep_blank_values=False)
             clean_params = {k: v for k, v in params.items() if k not in tracking_params}
             clean_query = urlencode(clean_params, doseq=True)

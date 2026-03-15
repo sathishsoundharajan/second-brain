@@ -44,10 +44,10 @@ fi
 printf "  ✓ uv %s\n" "$(uv --version)"
 
 # ── 2. Initialize environment ────────────────────────────────
-printf "${YELLOW}[2/7] Syncing Python environment with uv...${NC}\n"
-cd "$SCRIPT_DIR"
+printf "${YELLOW}[2/7] Syncing Backend environment with uv...${NC}\n"
+cd "$SCRIPT_DIR/backend"
 uv sync
-printf "  ✓ Virtual environment ready and dependencies synced\n"
+printf "  ✓ Virtual environment ready inside backend/\n"
 
 # ── 3. (Step removed — uv sync handles it) ───────────────────
 
@@ -91,8 +91,8 @@ printf "  ⚠ Next.js frontend comes in Phase 4\n"
 printf "${YELLOW}[6/7] Setting up configuration...${NC}\n"
 
 # Fix: use absolute path derived from SCRIPT_DIR
-ENV_EXAMPLE="$SCRIPT_DIR/.env.example"
-ENV_FILE="$SCRIPT_DIR/.env"
+ENV_EXAMPLE="$SCRIPT_DIR/backend/.env.example"
+ENV_FILE="$SCRIPT_DIR/backend/.env"
 
 if [ ! -f "$ENV_EXAMPLE" ]; then
     printf "${RED}  ERROR: .env.example not found at %s${NC}\n" "$ENV_EXAMPLE"
@@ -108,20 +108,22 @@ else
 fi
 
 # Create required directories
-mkdir -p "$SCRIPT_DIR/data"
-mkdir -p "$SCRIPT_DIR/logs"
+mkdir -p "$SCRIPT_DIR/backend/data"
+mkdir -p "$SCRIPT_DIR/backend/logs"
 printf "  ✓ Data directories ready\n"
 
-# ── 7. macOS launchd service ──────────────────────────────────
-printf "${YELLOW}[7/7] Setting up macOS auto-start service...${NC}\n"
+# ── 7. macOS launchd services ─────────────────────────────────
+printf "${YELLOW}[7/7] Setting up macOS auto-start services...${NC}\n"
 
 USERNAME=$(whoami)
 PYTHON_BIN="$SCRIPT_DIR/.venv/bin/python"
-PLIST_DEST="$HOME/Library/LaunchAgents/com.secondbrain.backend.plist"
+PLIST_API="$HOME/Library/LaunchAgents/com.secondbrain.backend.plist"
+PLIST_WORKER="$HOME/Library/LaunchAgents/com.secondbrain.worker.plist"
 
 mkdir -p "$HOME/Library/LaunchAgents"
 
-cat > "$PLIST_DEST" << PLIST
+# --- API Service ---
+cat > "$PLIST_API" << PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
   "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -161,7 +163,42 @@ cat > "$PLIST_DEST" << PLIST
 </plist>
 PLIST
 
-printf "  ✓ launchd plist written with your actual paths\n"
+# --- Worker Service ---
+cat > "$PLIST_WORKER" << PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.secondbrain.worker</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>${PYTHON_BIN}</string>
+        <string>worker.py</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>${SCRIPT_DIR}/backend</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PYTHONPATH</key>
+        <string>${SCRIPT_DIR}/backend</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+    <key>StandardOutPath</key>
+    <string>/tmp/secondbrain_worker.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/secondbrain_worker_error.log</string>
+</dict>
+</plist>
+PLIST
+
+printf "  ✓ launchd plists written for API and Worker\n"
 
 # ─────────────────────────────────────────────────────────────
 # DONE
@@ -172,42 +209,22 @@ printf "║              ✅  Setup Complete!                      ║\n"
 printf "╚══════════════════════════════════════════════════════╝\n"
 printf "${NC}\n"
 
-printf "${CYAN}━━━ HOW TO GET YOUR TELEGRAM CHAT ID ━━━━━━━━━━━━━━━━━━━${NC}\n"
-printf "\n"
-printf "  Method 1 (easiest):\n"
-printf "    1. Open Telegram → search @userinfobot\n"
-printf "    2. Send any message to it\n"
-printf "    3. It replies with your numeric ID (e.g. 123456789)\n"
-printf "\n"
-printf "  Method 2 (via your bot):\n"
-printf "    1. After adding your bot token to .env, run:\n"
-printf "       ${BLUE}cd backend && python get_chat_id.py${NC}\n"
-printf "    2. Send /start to your bot on Telegram\n"
-printf "    3. The script prints your chat ID\n"
-printf "\n"
-printf "  Method 3 (web):\n"
-printf "    1. Open https://web.telegram.org\n"
-printf "    2. Click your saved messages / any chat\n"
-printf "    3. The URL shows: #-123456789 — that number is your ID\n"
-printf "\n"
 printf "${CYAN}━━━ NEXT STEPS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}\n"
 printf "\n"
 printf "  1. Edit ${BLUE}%s/.env${NC}\n" "$SCRIPT_DIR"
 printf "     Add: TELEGRAM_BOT_TOKEN=your_token_from_botfather\n"
 printf "     Add: TELEGRAM_ALLOWED_CHAT_IDS=your_numeric_chat_id\n"
 printf "\n"
-printf "  2. Start the backend:\n"
+printf "  2. Start the services (CLI Mode):\n"
 printf "     ${BLUE}cd %s/backend${NC}\n" "$SCRIPT_DIR"
-printf "     ${BLUE}uv run python main.py${NC}\n"
+printf "     ${BLUE}uv run python main.py${NC} (API)\n"
+printf "     ${BLUE}uv run python worker.py${NC} (Background Tasks)\n"
 printf "\n"
-printf "  3. Test it's running:\n"
-printf "     ${BLUE}curl http://localhost:8000/health${NC}\n"
-printf "\n"
-printf "  4. Share any URL to your Telegram bot → watch it save!\n"
-printf "\n"
-printf "  5. Install as macOS service (auto-starts on login):\n"
+printf "  3. macOS auto-start installation:\n"
 printf "     ${BLUE}launchctl load ~/Library/LaunchAgents/com.secondbrain.backend.plist${NC}\n"
+printf "     ${BLUE}launchctl load ~/Library/LaunchAgents/com.secondbrain.worker.plist${NC}\n"
 printf "\n"
-printf "  6. View live logs:\n"
+printf "  4. View live logs:\n"
 printf "     ${BLUE}tail -f /tmp/secondbrain.log${NC}\n"
+printf "     ${BLUE}tail -f /tmp/secondbrain_worker.log${NC}\n"
 printf "\n"

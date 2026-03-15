@@ -1,27 +1,24 @@
 import asyncio
 import logging
+
 import httpx
-from typing import Optional, List
-try:
-    from backend.config import settings
-    from backend.database import (
-        pop_queue_item, complete_queue_item, fail_queue_item,
-        get_article, save_embedding, db_log
-    )
-except ImportError:
-    from config import settings
-    from database import (
-        pop_queue_item, complete_queue_item, fail_queue_item,
-        get_article, save_embedding, db_log
-    )
+
+from config import settings
+from database import (
+    complete_queue_item,
+    fail_queue_item,
+    get_article,
+    pop_queue_item,
+    save_embedding,
+)
 
 logger = logging.getLogger("agent.embedding")
 
-async def embed_article(article: dict) -> Optional[List[float]]:
+async def embed_article(article: dict) -> list[float] | None:
     """Generate embedding for article text using Ollama."""
     article_id = article["id"]
     text = article.get("clean_text") or article.get("title") or ""
-    
+
     if not text:
         logger.warning("No text to embed for article #%d", article_id)
         return None
@@ -41,7 +38,7 @@ async def embed_article(article: dict) -> Optional[List[float]]:
             response.raise_for_status()
             result = response.json()
             vector = result.get("embedding")
-            
+
             if vector:
                 save_embedding(article_id, vector, settings.OLLAMA_EMBED_MODEL)
                 logger.info("✓ Embedded #%d using %s", article_id, settings.OLLAMA_EMBED_MODEL)
@@ -49,7 +46,7 @@ async def embed_article(article: dict) -> Optional[List[float]]:
             else:
                 logger.error("No embedding returned from Ollama for #%d", article_id)
                 return None
-                
+
     except Exception as e:
         logger.error("Embedding error for #%d: %s", article_id, e)
         raise
@@ -71,7 +68,7 @@ async def run_once():
 
         await embed_article(article)
         complete_queue_item(queue_id, next_stage="graph", article_id=article_id)
-        
+
     except Exception as e:
         logger.error("Embedding agent error for #%d: %s", article_id, e)
         fail_queue_item(queue_id, str(e))

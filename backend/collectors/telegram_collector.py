@@ -12,25 +12,29 @@ Handles:
 import asyncio
 import logging
 import re
-from typing import Optional
 
-from telegram import Update, Message
+from telegram import Bot, Message, Update
+from telegram.constants import ParseMode
+from telegram.error import NetworkError, RetryAfter
 from telegram.ext import (
     Application,
     CommandHandler,
-    MessageHandler,
     ContextTypes,
+    MessageHandler,
     filters,
 )
-from telegram.constants import ParseMode
-from telegram.error import RetryAfter, NetworkError
 
-from config import settings
-from database import (
-    article_exists, create_article, get_stats,
-    list_articles, db_log
+import collectors.rss_collector as rss_collector
+import config
+from database import article_exists, create_article, db_log, get_stats, list_articles
+from utils.platform_detector import (
+    clean_url,
+    detect_platform,
+    extract_urls_from_text,
+    extract_youtube_video_id,
 )
-from utils.platform_detector import detect_platform, extract_urls_from_text, clean_url, extract_youtube_video_id
+
+logger = logging.getLogger("bot")
 
 logger = logging.getLogger("bot")
 
@@ -41,9 +45,9 @@ logger = logging.getLogger("bot")
 
 def is_allowed(update: Update) -> bool:
     """Only process messages from whitelisted chat IDs."""
-    if not settings.TELEGRAM_ALLOWED_CHAT_IDS:
+    if not config.settings.TELEGRAM_ALLOWED_CHAT_IDS:
         return False
-    return update.effective_chat.id in settings.TELEGRAM_ALLOWED_CHAT_IDS
+    return update.effective_chat.id in config.settings.TELEGRAM_ALLOWED_CHAT_IDS
 
 
 # ─────────────────────────────────────────────────────────────
@@ -107,11 +111,10 @@ async def save_url(url: str, chat_id: int, source_message: str = "") -> dict:
     """
     url = clean_url(url)
     platform, content_type = detect_platform(url)
-    
+
     # If it's an RSS feed, add to feeds instead of articles
     if platform == "rss":
-        from collectors.rss_collector import add_feed
-        add_feed(url, url, "general")
+        rss_collector.add_feed(url, url, "general")
         return {"saved": True, "duplicate": False, "article_id": None, "type": "feed"}
 
     if article_exists(url):
@@ -133,7 +136,7 @@ async def save_url(url: str, chat_id: int, source_message: str = "") -> dict:
 
     article_id = create_article(article_data)
 
-    db_log("INFO", "bot", f"Saved URL via Telegram", {
+    db_log("INFO", "bot", "Saved URL via Telegram", {
         "url": url, "platform": platform, "article_id": article_id
     })
 
@@ -180,17 +183,14 @@ def duplicate_message(url: str) -> str:
 async def send_notification(chat_id: str | int, text: str, parse_mode: str = ParseMode.MARKDOWN):
     """
     Central helper to send Telegram messages with rate-limit (RetryAfter) handling.
-    Used by both the bot handlers and the external agents.
     """
     global _bot_app
-    if not settings.TELEGRAM_BOT_TOKEN:
+    if not config.settings.TELEGRAM_BOT_TOKEN:
         return False
 
-    # Try to use the active app's bot instance, or create a temporary one
     bot = _bot_app.bot if _bot_app else None
     if not bot:
-        from telegram import Bot
-        bot = Bot(token=settings.TELEGRAM_BOT_TOKEN)
+        bot = Bot(token=config.settings.TELEGRAM_BOT_TOKEN)
 
     try:
         await bot.send_message(
@@ -353,14 +353,14 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 #  Bot lifecycle
 # ─────────────────────────────────────────────────────────────
 
-_bot_app: Optional[Application] = None
+_bot_app: Application | None = None
 
 
 def build_bot_app() -> Application:
     """Construct the Telegram Application with all handlers registered."""
     app = (
         Application.builder()
-        .token(settings.TELEGRAM_BOT_TOKEN)
+        .token(config.settings.TELEGRAM_BOT_TOKEN)
         .build()
     )
     app.add_handler(CommandHandler("start", cmd_start))
@@ -375,7 +375,7 @@ def build_bot_app() -> Application:
 async def start_bot():
     """Start the bot in polling mode as a background async task with exponential backoff."""
     global _bot_app
-    if not settings.TELEGRAM_BOT_TOKEN:
+    if not config.settings.TELEGRAM_BOT_TOKEN:
         logger.warning("Telegram bot token not configured — bot not started")
         return
 
@@ -386,15 +386,16 @@ async def start_bot():
             _bot_app = build_bot_app()
             await _bot_app.initialize()
             await _bot_app.start()
-            
+
             # Start polling (v22.6 compat)
+            # CRITICAL: drop_pending_updates=False to ensure reliability during downtime
             await _bot_app.updater.start_polling(
                 allowed_updates=["message", "channel_post"],
-                drop_pending_updates=True
+                drop_pending_updates=False
             )
             logger.info("Telegram bot polling active (standard long-polling)")
             return  # Success
-            
+
         except NetworkError as e:
             logger.warning("Telegram network error during startup: %s. Retrying in %.1fs...", e, backoff)
             await asyncio.sleep(backoff)

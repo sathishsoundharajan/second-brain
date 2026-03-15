@@ -1,6 +1,9 @@
-from fastapi import APIRouter
-from typing import List
 import asyncio
+
+from fastapi import APIRouter
+
+from agents.resurfacing_agent import send_morning_digest
+from collectors.rss_collector import add_feed as _add_feed
 from database import get_db
 from schemas import FeedCreate, FeedListResponse
 
@@ -14,7 +17,6 @@ async def list_feeds():
 
 @router.post("/feeds")
 async def add_feed(body: FeedCreate):
-    from collectors.rss_collector import add_feed as _add_feed
     _add_feed(body.url, body.name, body.category)
     return {"added": True}
 
@@ -27,6 +29,5 @@ async def delete_feed(feed_id: int):
 @router.post("/digest/send")
 async def trigger_digest():
     """Manually trigger morning digest — useful for testing."""
-    from agents.resurfacing_agent import send_morning_digest
     asyncio.create_task(send_morning_digest())
     return {"triggered": True}
