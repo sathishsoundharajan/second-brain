@@ -38,7 +38,7 @@ export function ArticleCard({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-2 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
           <button 
             onClick={(e) => { e.preventDefault(); onToggleStar?.(); }}
             className={`p-1.5 rounded-lg transition-colors ${isStarred ? 'text-amber-500 bg-amber-500/10' : 'text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10'}`}

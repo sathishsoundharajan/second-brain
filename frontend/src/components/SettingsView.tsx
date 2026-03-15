@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { Monitor, Moon, Sun, Shield, Bell, Database, Cloud, Palette, Loader2 } from "lucide-react";
+import { Monitor, Moon, Sun, Shield, Bell, Database, Cloud, Palette, Loader2, Smartphone, Globe, Copy, Check } from "lucide-react";
 import { useTheme } from "@/context/ThemeProvider";
-import { fetchConfig, updateConfig } from "@/lib/api";
+import { fetchConfig, updateConfig, fetchNetworkInfo } from "@/lib/api";
 
 export function SettingsView() {
   const { theme, setTheme } = useTheme();
   const [config, setConfig] = useState<any>(null);
+  const [network, setNetwork] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    fetchConfig()
-      .then(data => {
-        setConfig(data);
+    Promise.all([fetchConfig(), fetchNetworkInfo()])
+      .then(([configData, networkData]) => {
+        setConfig(configData);
+        setNetwork(networkData);
         setLoading(false);
       })
       .catch(err => {
@@ -123,6 +126,65 @@ export function SettingsView() {
                 onChange={(e) => updateConfig({ morning_digest_hour: parseInt(e.target.value) })}
                 className="w-20 p-2 bg-muted border border-border rounded-xl text-center text-xs font-bold"
               />
+            </div>
+          </div>
+        </section>
+        
+        {/* Mobile & Network Section */}
+        <section>
+          <div className="flex items-center gap-3 mb-6 border-b border-border pb-2">
+            <Smartphone size={18} className="text-accent" />
+            <h2 className="text-sm font-black uppercase tracking-widest text-foreground">Mobile & Remote Access</h2>
+          </div>
+          
+          <div className="bg-card border border-border rounded-[2rem] p-8">
+            <div className="flex flex-col md:flex-row gap-8 items-start">
+              <div className="flex-1 space-y-4">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold text-foreground">Local Network Pairing</h3>
+                  <p className="text-[10px] text-muted-foreground leading-relaxed">
+                    Access your Second Brain from any device on your Wi-Fi. Perfect for iPad reading or mobile capture.
+                  </p>
+                </div>
+                
+                <div className="flex items-center gap-2 p-3 bg-muted border border-border rounded-2xl">
+                  <Globe size={14} className="text-accent shrink-0" />
+                  <code className="text-[11px] font-mono flex-1 truncate">
+                    {network ? `http://${network.local_ip}:3000` : "Detecting..."}
+                  </code>
+                  <button 
+                    onClick={() => {
+                      const url = `http://${network?.local_ip}:3000`;
+                      navigator.clipboard.writeText(url);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }}
+                    className="p-2 hover:bg-accent/10 rounded-lg transition-colors text-accent"
+                  >
+                    {copied ? <Check size={14} /> : <Copy size={14} />}
+                  </button>
+                </div>
+              </div>
+              
+              <div className="flex-1 space-y-4">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold text-foreground">Install as App (PWA)</h3>
+                  <p className="text-[10px] text-muted-foreground leading-relaxed">
+                    Open the link above on your phone and select <b>"Add to Home Screen"</b> for a premium native experience.
+                  </p>
+                </div>
+                
+                <div className="flex gap-4">
+                  <div className="flex-1 p-4 bg-accent/5 border border-accent/20 rounded-2xl flex flex-col items-center gap-2">
+                    <div className="w-8 h-8 rounded-full bg-accent text-white flex items-center justify-center text-[10px] font-black">iOS</div>
+                    <span className="text-[9px] font-bold text-muted-foreground text-center line-clamp-2">"Share" → "Add to Home Screen"</span>
+                  </div>
+                  <div className="flex-1 p-4 bg-accent/5 border border-accent/20 rounded-2xl flex flex-col items-center gap-2">
+                    <div className="w-8 h-8 rounded-full bg-accent text-white flex items-center justify-center text-[10px] font-black">DROID</div>
+                    <span className="text-[9px] font-bold text-muted-foreground text-center line-clamp-2">"Menu" → "Install App"</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>

@@ -40,5 +40,25 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-outfit), sans-serif;
-  @apply antialiased;
+  @apply antialiased overflow-x-hidden;
+}
+
+/* Responsive Utilities */
+@layer utilities {
+  .mobile-only {
+    @apply md:hidden;
+  }
+  .desktop-only {
+    @apply hidden md:block;
+  }
+}
+
+/* Layout Adjustments */
+@media (max-width: 768px) {
+  .sidebar-collapsed {
+    transform: translateX(-100%);
+  }
+  .main-content-full {
+    margin-left: 0 !important;
+  }
 }

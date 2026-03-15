@@ -1,9 +1,10 @@
 
-import { Inbox, LayoutGrid, Tags, Search, Settings, HelpCircle, Zap, Network } from "lucide-react";
+import { Inbox, LayoutGrid, Tags, Search, Settings, HelpCircle, Zap, Network, X } from "lucide-react";
 
 interface SidebarProps {
   onNavigate?: (id: string) => void;
   activeId?: string;
+  onClose?: () => void;
 }
 
 const navItems = [
@@ -19,9 +20,14 @@ const bottomItems = [
   { icon: Settings, label: "Settings", id: "settings" },
 ];
 
-export function Sidebar({ onNavigate, activeId = "inbox" }: SidebarProps) {
+export function Sidebar({ onNavigate, activeId = "inbox", onClose }: SidebarProps) {
   return (
-    <aside className="w-16 md:w-20 border-r border-border bg-card h-screen sticky top-0 flex flex-col items-center py-8 z-50 transition-colors duration-300">
+    <aside className="w-20 md:w-20 border-r border-border bg-card h-screen sticky top-0 flex flex-col items-center py-6 md:py-8 z-50 transition-colors duration-300">
+      <div className="md:hidden absolute top-4 right-4">
+        <button onClick={onClose} className="p-2 text-muted-foreground hover:text-accent">
+          <X size={20} />
+        </button>
+      </div>
       <div className="mb-12">
         <div 
           className="w-10 h-10 bg-accent rounded-xl flex items-center justify-center text-white shadow-lg shadow-accent/20 cursor-pointer hover:scale-105 active:scale-95 transition-transform"

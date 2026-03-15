@@ -13,6 +13,16 @@ async def get_queue_status():
     """Detailed breakdown of processing queue."""
     return {"queue": get_queue_metrics()}
 
+@router.get("/system/network")
+async def get_network_info():
+    """Returns local network access details."""
+    import config
+    return {
+        "local_ip": config.settings.LOCAL_IP,
+        "port": config.settings.APP_PORT,
+        "access_url": f"http://{config.settings.LOCAL_IP}:{config.settings.APP_PORT}"
+    }
+
 @router.get("/system/notifications")
 async def get_notification_counts():
     """Returns counts for unread (new) and pending processing."""

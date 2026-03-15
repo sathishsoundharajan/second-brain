@@ -1,4 +1,4 @@
-import { Plus, Bell, Search, User, Zap, Brain, Loader2, CheckCircle2 } from "lucide-react";
+import { Plus, Bell, Search, User, Zap, Brain, Loader2, CheckCircle2, Menu } from "lucide-react";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useTheme } from "@/context/ThemeProvider";
 import { fetchStats } from "@/lib/api";
@@ -9,6 +9,7 @@ interface TopBarProps {
   searchQuery: string;
   searchType: 'keyword' | 'semantic';
   onSearchTypeChange: (type: 'keyword' | 'semantic') => void;
+  onMenuClick?: () => void;
 }
 
 interface Stats {
@@ -18,7 +19,7 @@ interface Stats {
   starred: number;
 }
 
-export function TopBar({ onSearch, onAddClick, searchQuery, searchType, onSearchTypeChange }: TopBarProps) {
+export function TopBar({ onSearch, onAddClick, searchQuery, searchType, onSearchTypeChange, onMenuClick }: TopBarProps) {
   const { theme } = useTheme();
   const [stats, setStats] = useState<Stats | null>(null);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -52,12 +53,18 @@ export function TopBar({ onSearch, onAddClick, searchQuery, searchType, onSearch
   const hasNotifications = stats && (stats.unread > 0 || stats.pending_queue > 0);
 
   return (
-    <header className="h-20 bg-card border-b border-border flex items-center justify-between px-8 sticky top-0 z-40 transition-colors duration-300">
+    <header className="h-16 md:h-20 bg-card border-b border-border flex items-center justify-between px-4 md:px-8 sticky top-0 z-40 transition-colors duration-300">
       <div className="flex items-center gap-4">
-        <h1 className="text-xl font-bold tracking-tight text-foreground">Second Brain</h1>
+        <button 
+          onClick={onMenuClick}
+          className="md:hidden p-2 text-muted-foreground hover:text-accent transition-colors"
+        >
+          <Menu size={24} />
+        </button>
+        <h1 className="text-lg md:text-xl font-bold tracking-tight text-foreground truncate max-w-[120px] md:max-w-none">Second Brain</h1>
       </div>
 
-      <div className="flex-1 max-w-2xl mx-12">
+      <div className="flex-1 max-w-2xl mx-4 md:mx-12 hidden xs:block">
         <div className="relative group">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-accent transition-colors" size={18} />
           <input
@@ -90,10 +97,10 @@ export function TopBar({ onSearch, onAddClick, searchQuery, searchType, onSearch
       <div className="flex items-center gap-6">
         <button 
           onClick={onAddClick}
-          className="bg-accent text-white px-5 py-2 rounded-full text-sm font-bold flex items-center gap-2 hover:bg-accent/90 transition-all shadow-lg shadow-accent/20 active:scale-95"
+          className="bg-accent text-white w-10 h-10 md:w-auto md:px-5 md:py-2 rounded-full text-sm font-bold flex items-center justify-center md:gap-2 hover:bg-accent/90 transition-all shadow-lg shadow-accent/20 active:scale-95"
         >
           <Plus size={16} strokeWidth={2.5} />
-          Add thought
+          <span className="hidden md:inline">Add thought</span>
         </button>
         
         <div className="relative" ref={notificationRef}>
@@ -149,7 +156,7 @@ export function TopBar({ onSearch, onAddClick, searchQuery, searchType, onSearch
           )}
         </div>
 
-        <div className="w-10 h-10 rounded-full bg-muted border border-border overflow-hidden cursor-pointer hover:border-accent transition-colors">
+        <div className="w-10 h-10 rounded-full bg-muted border border-border overflow-hidden cursor-pointer hover:border-accent transition-colors hidden sm:block">
           <div className="w-full h-full flex items-center justify-center bg-muted">
              <User size={20} className="text-muted-foreground" />
           </div>

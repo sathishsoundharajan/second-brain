@@ -41,6 +41,7 @@ export default function Home() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeView, setActiveView] = useState("inbox");
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeCollect, setActiveCollect] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedArticleForNote, setSelectedArticleForNote] = useState<Article | null>(null);
@@ -155,6 +156,7 @@ export default function Home() {
   const handleSidebarNavigate = (id: string) => {
     setActiveView(id);
     setSearchQuery("");
+    setIsSidebarOpen(false); // Close mobile sidebar on navigate
 
     if (id === "settings") return;
 
@@ -198,23 +200,28 @@ export default function Home() {
   }, [searchQuery, activeCollect]);
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground font-mono transition-all duration-700">
-      <Sidebar activeId={activeView} onNavigate={handleSidebarNavigate} />
+    <div className="flex min-h-screen bg-background text-foreground font-mono transition-all duration-700 overflow-hidden">
+      <div className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] transition-opacity md:hidden ${isSidebarOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} onClick={() => setIsSidebarOpen(false)} />
+      
+      <div className={`fixed inset-y-0 left-0 z-[70] transition-transform duration-300 md:relative md:translate-x-0 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <Sidebar activeId={activeView} onNavigate={handleSidebarNavigate} onClose={() => setIsSidebarOpen(false)} />
+      </div>
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
         <TopBar
           searchQuery={searchQuery}
           onSearch={handleSearch}
           onAddClick={() => setIsAddModalOpen(true)}
           searchType={searchType}
           onSearchTypeChange={setSearchType}
+          onMenuClick={() => setIsSidebarOpen(true)}
         />
 
-        <main className="flex-1 overflow-y-auto h-[calc(100vh-80px)] scrollbar-hide">
+        <main className="flex-1 overflow-y-auto h-[calc(100vh-64px)] md:h-[calc(100vh-80px)] scrollbar-hide">
           {activeView === "settings" ? (
             <SettingsView />
           ) : (
-            <div className="p-8 md:p-12 pb-32">
+            <div className="p-4 md:p-12 pb-32">
               {/* Enhanced Header Section */}
               <div className="mb-12 border-b border-muted/30 pb-12">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-10">
@@ -231,7 +238,7 @@ export default function Home() {
                         </span>
                       </div>
                     </div>
-                    <h2 className="text-6xl font-black tracking-tighter mb-4 flex items-center gap-5 text-gray-900">
+                    <h2 className="text-3xl md:text-6xl font-black tracking-tighter mb-4 flex items-center gap-5 text-gray-900">
                       {activeView === "inbox" && <Inbox className="text-accent" size={48} strokeWidth={2.5} />}
                       {activeView === "collects" && <Layers className="text-accent" size={48} strokeWidth={2.5} />}
                       {activeView === "tags" && <TagsIcon className="text-accent" size={48} strokeWidth={2.5} />}
@@ -388,7 +395,7 @@ export default function Home() {
                         )}
 
                         {(semanticResults || articles).length > 0 ? (
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 p-8">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
                             {(semanticResults || articles).map((article, index) => (
                               <ArticleCard
                                 key={article.id}

@@ -48,6 +48,10 @@ async def lifespan(app: FastAPI):
     # Initialise DB
     init_db()
     logger.info("Database ready")
+    
+    # Show network access URL
+    access_url = f"http://{settings.LOCAL_IP}:{settings.APP_PORT}"
+    logger.info("📡 Network Access: %s", access_url)
 
     yield  # Server is live
 
@@ -79,6 +83,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",   # Next.js frontend
         "http://localhost:3001",
+        f"http://{settings.LOCAL_IP}:3000", # Network frontend
         "chrome-extension://*",    # Browser extension
     ],
     allow_credentials=True,
@@ -111,7 +116,7 @@ app.include_router(share.router)
 if __name__ == "__main__":
     uvicorn.run(
         "main:app",
-        host="127.0.0.1",
+        host=settings.APP_HOST,
         port=settings.APP_PORT,
         reload=False,
         log_level=settings.LOG_LEVEL.lower(),

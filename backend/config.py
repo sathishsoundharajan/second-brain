@@ -5,12 +5,26 @@ No Google/Gemini keys. ADK uses Ollama exclusively.
 
 import logging
 import os
+import socket
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 _root = Path(__file__).parent
 load_dotenv(_root / ".env")
+
+
+def get_local_ip():
+    """Returns the primary local IP address of the host."""
+    try:
+        # Connect to a public address (doesn't send a packet) to find the local interface IP
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
 
 
 class Settings:
@@ -41,7 +55,11 @@ class Settings:
     )
     API_SECRET: str = os.getenv("API_SECRET", "")
     APP_PORT: int = int(os.getenv("APP_PORT", "8000"))
+    APP_HOST: str = os.getenv("APP_HOST", "0.0.0.0")
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
+    
+    # Internal detection
+    LOCAL_IP: str = get_local_ip()
 
     # ── Scheduler ─────────────────────────────────────────────
     COLLECT_INTERVAL_HOURS: int = int(os.getenv("COLLECT_INTERVAL_HOURS", "4"))

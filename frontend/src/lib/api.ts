@@ -1,5 +1,16 @@
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const getApiBaseUrl = () => {
+  if (typeof window !== "undefined") {
+    // If we're on a mobile device or remote laptop on the same wifi,
+    // the hostname will be something like 192.168.1.5 instead of localhost.
+    const hostname = window.location.hostname;
+    // We assume the backend is on the same host but port 8000
+    return `${window.location.protocol}//${hostname}:8000`;
+  }
+  return process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+};
+
+const API_BASE_URL = getApiBaseUrl();
 
 export async function fetchArticles(params: { 
   search?: string; 
@@ -167,6 +178,12 @@ export async function fetchSharedContent(token: string) {
 export async function fetchConfig() {
   const resp = await fetch(`${API_BASE_URL}/api/system/config`);
   if (!resp.ok) throw new Error("Failed to fetch system config");
+  return resp.json();
+}
+
+export async function fetchNetworkInfo() {
+  const resp = await fetch(`${API_BASE_URL}/api/system/network`);
+  if (!resp.ok) throw new Error("Failed to fetch network info");
   return resp.json();
 }
 

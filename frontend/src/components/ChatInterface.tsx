@@ -44,20 +44,20 @@ export function ChatInterface() {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div className="fixed bottom-4 right-4 md:bottom-6 md:right-6 z-[100]">
       {/* Chat Bubble */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="bg-indigo-600 hover:bg-indigo-700 text-white p-4 rounded-full shadow-2xl transition-all hover:scale-110 group"
+          className="bg-indigo-600 hover:bg-indigo-700 text-white p-4 md:p-5 rounded-full shadow-2xl transition-all hover:scale-110 group active:scale-95"
         >
-          <MessageSquare className="w-6 h-6 group-hover:animate-pulse" />
+          <MessageSquare className="w-6 h-6 md:w-7 md:h-7 group-hover:animate-pulse" />
         </button>
       )}
 
       {/* Chat Window */}
       {isOpen && (
-        <div className="bg-white w-[400px] h-[600px] rounded-2xl shadow-2xl flex flex-col border border-gray-100 overflow-hidden animate-in slide-in-from-bottom-4 duration-300">
+        <div className="fixed inset-0 md:relative md:inset-auto md:w-[400px] md:h-[600px] bg-white rounded-none md:rounded-2xl shadow-2xl flex flex-col border border-gray-100 overflow-hidden animate-in slide-in-from-bottom-4 duration-300">
           {/* Header */}
           <div className="bg-indigo-600 p-4 flex justify-between items-center text-white">
             <div className="flex items-center gap-2">
